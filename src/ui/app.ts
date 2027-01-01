@@ -7,19 +7,19 @@ import { createGame, defOf, factoryAt, forces, getUnit, inMap, terrainAt, TURN_L
 import { MAPS, type MapDef } from '../data/maps';
 import { STAGES, type Stage, type StoryPage } from '../data/stages';
 import { TERRAIN } from '../data/terrain';
-import { MAX_COUNT, SIDE_NAMES, UNITS, type Side, type UnitTypeId, type Weapon } from '../data/units';
+import { MAX_COUNT, SIDE_NAMES, type Side, type Weapon } from '../data/units';
 import type { Sfx } from '../audio/sfx';
 import { Sound } from '../audio/sound';
 import { decodeBattle, type Battle } from '../save/battle';
 import { openCloud } from '../save/cloud';
 import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress, type Progress } from '../save/progress';
 import { browserStorage, Slot } from '../save/slot';
-import { ART_W } from './art';
 import { BattleScene, explosion, type Cue } from './battle';
 import { css, expText, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { logoImage } from './logo';
 import { Menu, type MenuItem } from './menu';
-import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
+import { drawMoonscape } from './moonscape';
+import { SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { Story } from './story';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
 
@@ -58,9 +58,6 @@ interface Anim {
   cues: Cue[];
   done: () => void;
 }
-
-/** タイトルの地平線に並べる部隊。 */
-const PARADE: readonly UnitTypeId[] = ['tank', 'heavyInfantry', 'buggy', 'fortress', 'artillery', 'airlifter'];
 
 /** 遊ぶ人が指で操作する端末か。 */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -1154,21 +1151,7 @@ export class App {
   private drawTitle(ctx: Ctx): void {
     this.drawStars(ctx);
     ctx.drawImage(logoImage(), 0, LOGO_Y);
-    // 月の地平線
-    for (let y = 0; y < 74; y++) {
-      const half = Math.round(Math.sqrt(Math.max(0, 330 * 330 - (330 - y) * (330 - y))));
-      const x = Math.max(0, 128 - half);
-      rect(ctx, y < 2 ? '777' : y < 10 ? '555' : y < 30 ? '444' : '333', x, 150 + y, Math.min(SCREEN_W, half * 2), 1);
-    }
-    const f = Math.floor(this.now / 160) % 2;
-    PARADE.forEach((type, i) => {
-      const x = 4 + (i % 3) * 41 - Math.floor(i / 3) * 4;
-      const y = 160 + Math.floor(i / 3) * 30;
-      const air = UNITS[type].moveClass === 'air';
-      const dy = air ? Math.round(Math.sin(this.now / 300)) - 3 : 0;
-      ctx.drawImage(battleSprite(type, 0, air ? f : 0).image, x, y + dy);
-      ctx.drawImage(battleSprite(type, 1, air ? f : 0).image, SCREEN_W - ART_W - x, y + dy);
-    });
+    drawMoonscape(ctx, this.now);
     if (this.menu) return;
     if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 112, '770', 'center');
   }
