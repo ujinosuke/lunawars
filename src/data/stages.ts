@@ -147,7 +147,7 @@ const SLEEPING_YARD: MapDef = {
     ...army(1, [
       ['infantry', 20, 4], ['infantry', 21, 6], ['infantry', 19, 11], ['infantry', 22, 6], ['truck', 21, 10, 'heavyInfantry'],
       ['tank', 18, 3], ['tank', 19, 4], ['tank', 20, 7], ['tank', 20, 11], ['heavy', 20, 8],
-      ['buggy', 21, 5], ['artillery', 21, 8], ['artillery', 21, 7], ['antiAir', 22, 8], ['attacker', 23, 9], ['attacker', 23, 5],
+      ['buggy', 21, 5], ['artillery', 21, 8], ['antiAir', 22, 8], ['attacker', 23, 9], ['attacker', 23, 5],
       ['mine', 22, 7], ['mine', 23, 8],
     ]),
   ],
