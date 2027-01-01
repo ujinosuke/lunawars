@@ -32,13 +32,17 @@ const BUTTON_HIT = { top: -24, bottom: 17 };
 /** タイトルのロゴの上端。 */
 const LOGO_Y = 32;
 const STEP_MS = 70;
+const LOGO_H = 70;
+/** タイトルのロゴを続けてこの回数押すと、デバッグモードになる。 */
+const DEBUG_TAPS = 5;
+const DEBUG_TAP_GAP = 1000;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
 const BANNER_MS = 1100;
 /** 全滅した部隊が、地図の上で点滅してから爆発し、消えるまで。 */
 const DOOM = { blink: 360, blast: 800, gap: 160 } as const;
 
-export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end';
+export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end' | 'debug';
 
 interface Selection {
   unit: Unit;
@@ -112,6 +116,12 @@ export class App {
   private modeMenu: Menu | null = null;
   /** 開いている「面を選ぶ」。進み具合が届いたら開き直す。 */
   private stageMenu: Menu | null = null;
+  /** デバッグモードか。「遊び方を選ぶ」に、全マップから選ぶ項目が増える。 */
+  private debug = false;
+  /** デバッグで選んだ戦いか。途中の戦いにも物語の進み具合にも、何も書かない。 */
+  private trial = false;
+  /** タイトルのロゴを続けて押した回数と、最後に押した時刻。 */
+  private logoTaps = { count: 0, at: 0 };
 
   constructor() {
     this.state = createGame(MAPS[0], Date.now() | 0);
@@ -119,7 +129,7 @@ export class App {
     this.cursor = this.state.camps[0];
     this.focus(this.cursor);
     this.saved.onChange = (received) => {
-      if (this.scene === 'game') this.newer ||= received && this.saved.value !== null;
+      if (this.scene === 'game') this.newer ||= received && !this.trial && this.saved.value !== null;
       else if (this.menu && this.menu === this.modeMenu) this.openModeMenu(this.menu.index);
     };
     this.savedProgress.onChange = (received) => {
@@ -184,6 +194,7 @@ export class App {
     }
     if (this.skipAnim()) return;
     this.pointerMove(x, y, touch);
+    if (this.tapLogo(x, y)) return;
     if (this.menu) {
       if (this.menu.itemAt(x, y) >= 0) this.runItem();
       else if (this.onTarget(x, y)) { this.menu.select(0); this.runItem(); }
@@ -214,6 +225,10 @@ export class App {
       if (b === 'confirm' || b === 'cancel') this.skipAnim();
       return;
     }
+    if (b === 'debug') {
+      if (this.scene === 'title') this.startDebug();
+      return;
+    }
     if (this.menu) {
       if (b === 'up') this.menu.move(-1);
       if (b === 'down') this.menu.move(1);
@@ -241,6 +256,23 @@ export class App {
       case 'next': return this.nextUnit();
       case 'end': return this.confirmEndPhase();
     }
+  }
+
+  /** ロゴを続けて押した回数を数え、足りたらデバッグモードにする。 */
+  private tapLogo(x: number, y: number): boolean {
+    if (this.scene !== 'title' || y < LOGO_Y || y >= LOGO_Y + LOGO_H || this.menu?.contains(x, y)) return false;
+    const { count, at } = this.logoTaps;
+    this.logoTaps = { count: this.now - at < DEBUG_TAP_GAP ? count + 1 : 1, at: this.now };
+    if (this.logoTaps.count < DEBUG_TAPS) return false;
+    this.logoTaps.count = 0;
+    this.startDebug();
+    return true;
+  }
+
+  private startDebug(): void {
+    this.debug = true;
+    this.sound.play('capture');
+    this.openDebugMenu();
   }
 
   /** 攻撃の予想を出している間に、その相手の上か。小窓に隠れた所は含まない。 */
@@ -414,12 +446,18 @@ export class App {
   /** 状態を変えるたびに保存し、いつ閉じても続きから遊べるようにする。 */
   private setState(state: GameState): void {
     this.state = state;
-    if (!this.newer) this.saved.save({ map: this.map, ai: this.ai, state });
+    this.store({ map: this.map, ai: this.ai, state });
     // 結果の画面を見る前に閉じても、勝った記録が残るようにする
     if (state.result?.winner === 0 && this.stage) this.recordWin(this.stage.map.id, state.turn);
   }
 
+  /** 途中の戦いを保存する。null なら消す。 */
+  private store(battle: Battle | null): void {
+    if (!this.newer && !this.trial) this.saved.save(battle);
+  }
+
   private recordWin(id: string, turn: number): void {
+    if (this.trial) return;
     const next = mergeProgress(this.progress, { cleared: { [id]: turn } });
     if (sameProgress(next, this.progress)) return;
     this.progress = next;
@@ -646,6 +684,7 @@ export class App {
       { label: '1人で自由に遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
       { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
       { label: '音の設定', run: () => this.openSound(() => this.openModeMenu()) },
+      ...(this.debug ? [{ label: 'デバッグ', detail: '全マップから選ぶ', run: () => this.openDebugMenu() }] : []),
     ], () => { this.menu = null; }, { x: 40, y: 104 });
     this.menu.index = index ?? (value ? 0 : 1);
   }
@@ -682,6 +721,7 @@ export class App {
     this.menu = null;
     this.undo = null;
     this.newer = false;
+    this.trial = false;
     this.clearSelection();
     this.scene = 'title';
     this.sound.bgm('title');
@@ -694,10 +734,19 @@ export class App {
     })), close, { x: 40, y: 104 });
   }
 
+  /** 進み具合に関わらず、全部の面と自由対戦の戦場から選ぶ。 */
+  private openDebugMenu(): void {
+    const item = (label: string, detail: string, start: () => void): MenuItem => ({ label, detail, run: () => { this.trial = true; start(); } });
+    this.menu = new Menu(['デバッグ: マップを選ぶ', '勝敗も途中の戦いも保存しません'], [
+      ...STAGES.map(({ map }, i) => item(`第${i + 1}面 ${map.name}`, '', () => this.playStage(i))),
+      ...MAPS.map((map) => item(map.name, '自由対戦', () => this.startStage(map))),
+    ], () => this.openModeMenu(), { x: 40, y: 104 });
+  }
+
   /** 途中の戦いがあれば、消してよいかを確かめてから start を呼ぶ。 */
   private confirmStart(start: () => void, back: () => void): void {
     const { value } = this.saved;
-    if (!value || value.state.result) return start();
+    if (this.trial || !value || value.state.result) return start();
     this.menu = new Menu(['新しく始めますか？', '途中の戦いは消えます', this.describe(value)], [
       { label: 'やめる', run: back },
       { label: '新しく始める', run: start },
@@ -758,11 +807,14 @@ export class App {
   /** 次の面へそのまま進む。最後の面なら、結末を見せてタイトルで締めくくる。 */
   private finishStage(stage: Stage): void {
     const i = STAGES.indexOf(stage);
+    const { trial } = this;
     this.toTitle();
+    this.trial = trial; // デバッグなら、次の面もデバッグのまま続ける
     // 別の端末の続きが残っているときだけ、消してよいかを尋ねる
     if (i + 1 < STAGES.length) return this.confirmStart(() => this.playStage(i + 1), () => { this.menu = null; });
     const finish = (): void => {
       this.scene = 'title';
+      this.trial = false;
       const close = () => { this.menu = null; };
       this.menu = new Menu(['月の戦い 完', '遊んでくれて、ありがとう！', '勝った面は、いつでも遊び直せます'], [{ label: 'タイトルへ', run: close }], close, { x: 40, y: 112 });
     };
@@ -836,7 +888,7 @@ export class App {
       ...(stage ? [{ label: '作戦', run: () => this.openPlan(stage) }] : []),
       { label: '遊び方', run: () => this.openHelp() },
       { label: '音の設定', run: () => this.openSound(() => this.openSystemMenu()) },
-      { label: '中断', detail: 'タイトルへ', run: () => this.suspend() },
+      { label: '中断', detail: this.trial ? '保存しない' : 'タイトルへ', run: () => this.suspend() },
       { label: '降伏', run: () => this.confirmSurrender() },
       { label: '閉じる', run: close },
     ];
@@ -844,7 +896,7 @@ export class App {
   }
 
   private suspend(): void {
-    if (this.saved.durable) return this.toTitle();
+    if (this.trial || this.saved.durable) return this.toTitle();
     const close = () => { this.menu = null; };
     this.menu = new Menu(['中断しますか？', 'このブラウザでは保存できないため、', 'ページを閉じると続きは消えます'], [
       { label: 'いいえ', run: close },
@@ -920,12 +972,12 @@ export class App {
     const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '部隊が全滅した' : '敵部隊を全滅させた', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
     // 結果を見る前に閉じても、次に開いたときに見られるよう、ここで初めて消す
     const back = () => {
-      if (!this.newer) this.saved.save(null);
+      this.store(null);
       this.toTitle();
     };
     const { stage } = this;
     const onward = () => {
-      if (!this.newer) this.saved.save(null);
+      this.store(null);
       this.recordWin(stage!.map.id, this.state.turn); // 別の端末で勝った戦いを、ここで見届けたとき
       this.finishStage(stage!);
     };
