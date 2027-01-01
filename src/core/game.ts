@@ -142,7 +142,8 @@ function arrive(s: GameState, u: Unit, events: GameEvent[]): Outcome {
       return { state: put({ ...factory, units: [...factory.units, ...stored(u)] }), events: [...events, { type: 'stored', unit: u }] };
     }
     const unit = addExp(u, 4);
-    const gained = factory.units.map((x) => ({ ...x, side: u.side, finished: true }));
+    // 中にいた部隊はこのフェイズからすぐ発進できる。占領した歩兵は格納されて行動を終える
+    const gained = factory.units.map((x) => rested({ ...x, side: u.side }));
     const state = put({ ...factory, owner: u.side, units: [...gained, ...stored(unit)] });
     return { state: { ...state, result: annihilation(state) }, events: [...events, { type: 'factoryCaptured', unit, gained }] };
   }

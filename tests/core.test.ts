@@ -270,7 +270,7 @@ describe('工場', () => {
   const F = { '4,4': 'F' };
   const stock = (...units: UnitTypeId[]) => [{ c: 4, r: 4, units }];
 
-  it('歩兵は中立工場を占領して★4を得る。中の部隊と一緒に次の自軍フェイズから発進できる', () => {
+  it('歩兵は中立工場を占領して★4を得る。中の部隊はその番から、歩兵は次の番から発進できる', () => {
     const before = edit(setup([[0, 'infantry', 4, 5, 3], [1, 'tank', 8, 0]], F, stock('tank', 'fighter')), 0, { exp: 1 });
     const out = apply(before, move(0, 4, 4));
     expect(out.events.map((e) => e.type)).toEqual(['moved', 'factoryCaptured']);
@@ -278,10 +278,11 @@ describe('工場', () => {
     expect(unitAt(s, { c: 4, r: 4 })).toBeUndefined();
     expect(factoryAt(s, { c: 4, r: 4 })).toMatchObject({ owner: 0 });
     expect(getUnit(s, 0)).toMatchObject({ count: 8, exp: 5 });
-    for (const id of [0, 2, 3]) expect(() => apply(s, move(id, 4, 3))).toThrow();
-    s = act(s, END, END, move(2, 4, 3));
+    expect(() => apply(s, move(0, 4, 3))).toThrow();
+    s = act(s, move(2, 4, 3));
     expect(getUnit(s, 2)).toMatchObject({ side: 0, moved: true, pos: { c: 4, r: 3 } });
     expect(factoryAt(s, { c: 4, r: 4 })?.units.map((u) => u.id)).toEqual([3, 0]);
+    expect(getUnit(act(s, END, END, move(0, 4, 5)), 0).pos).toEqual({ c: 4, r: 5 });
   });
   it('歩兵系3種だけが中立と敵の工場に入れる', () => {
     for (const ch of ['F', 'b']) for (const type of Object.keys(UNITS) as UnitTypeId[]) {

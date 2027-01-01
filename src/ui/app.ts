@@ -274,7 +274,7 @@ export class App {
       if (events.some((e) => e.type === 'over')) return this.showResult();
       this.undo = before;
       const captured = events.find((e) => e.type === 'factoryCaptured');
-      if (captured) return this.openCaptured(captured.gained);
+      if (captured) return this.openCaptured(reach.hex, captured.gained);
       this.openMoveMenu(reach.hex, u.id, before);
     });
   }
@@ -289,12 +289,14 @@ export class App {
     this.openMoveMenu(reach.hex, cargo.id, before);
   }
 
-  private openCaptured(gained: readonly Unit[]): void {
+  private openCaptured(at: Hex, gained: readonly Unit[]): void {
     const close = () => { this.menu = null; };
     const names = gained.map((u) => defOf(u).names[this.state.side]);
     const rows = Array.from({ length: Math.ceil(names.length / 3) }, (_, i) => names.slice(i * 3, i * 3 + 3).join('、'));
-    this.menu = new Menu(['工場を占領した！', ...(rows.length > 0 ? ['次の番から発進できる部隊:', ...rows] : []), '占領した歩兵は格納され、★+4'],
-      [{ label: '閉じる', run: close }], close);
+    this.menu = new Menu(['工場を占領した！', ...(rows.length > 0 ? ['今すぐ発進できる部隊:', ...rows] : []), '占領した歩兵は格納され、★+4'], [
+      ...(gained.length > 0 ? [{ label: '工場を開く', run: () => this.openFactory(factoryAt(this.state, at)!) }] : []),
+      { label: '閉じる', run: close },
+    ], close);
   }
 
   /** 動いたあとにできることがあれば尋ねる。搭載や格納で地図から消えていれば何もしない。 */
@@ -440,6 +442,7 @@ export class App {
       ['工場と輸送',
         '歩兵系は工場を占領でき、中の部隊も得る',
         '自軍の工場に入ると格納され、全回復する',
+        '占領で得た部隊は、その番に発進できる',
         '格納した部隊は、次の番から発進できる',
         '味方の輸送車か輸送機に重なると搭載',
         '輸送車は歩兵系・地雷・固定砲だけを運ぶ',
