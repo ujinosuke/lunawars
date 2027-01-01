@@ -66,10 +66,178 @@ export const ART: Record<UnitTypeId, readonly [readonly string[], readonly strin
       '...lmmmd', '..lmmd', '.ldd',
     ],
   ],
+  heavyInfantry: [
+    [
+      '....llll', '...lmmmmy', '...mgggg', '..llmmmmll', '.lmmmmmmmml', '.mmmmmmmddsww', '.mdmmmmdtttttw', '.mdmmmmdttttww',
+      '.ddmmmmddsw', '..dmmmmd', '..lmddml', '..mmd.mmd', '.lmmd.lmmd', '.lllll.llll',
+    ],
+    [
+      '.....lll', '....lmmml', '....mgggg', '..lllmmmdll', '.lwwlmmmmml', '.lwtttttttttt', '.mdsmmmmdst', '.mdsmmmmd',
+      '..d.mmmmd', '....mddm', '...lmd.lm', '...mmd.mmd', '...mmd.mmd', '..llll.llll',
+    ],
+  ],
+  bike: [
+    [
+      '.....lll', '....lmmm', '....mggg', '...lmmd', '..lmmmmm.t', '..mmd.mmtt', '.ttmmdttttw', '.rttmmmttt.w',
+      '.sss.mm.ssss', 'sswss.tsswwss', 'swtwsttswttws', 'sswss..sswwss', '.sss....ssss',
+    ],
+    [
+      '......lll', '.....lmmm', '.....dggg', '...lllmd', '..lmmmmmml', '..mmdd.mmwg', '.lllllmmmmmm', 'rmmmmmmmmmmml',
+      '.ddsdddddsdd', '.ssss...ssss', '.stts...stts', '.ssss...ssss',
+    ],
+  ],
+  fastTank: [
+    [
+      '....yy', '...lmmd', '..lmggmtttttw', '.lmmmmmmd', 'llmmymmmmmll', 'mmmmmmmmmmmmml', 'ddddddddddddd',
+      '.sswssswssws', '.swtwswtwwtw', '..sssssssss',
+    ],
+    [
+      '.....llll', '...lmmggmd', '...dmmmmmttttt', '.llllllllll', 'lmmmmmmmmmmll', '.dddmmmmmmmmml', '..ssdddddddd',
+      '.sttstsstts', '..sssssssss',
+    ],
+  ],
+  lightTank: [
+    [
+      '.....lll', '....lmgmttt', '....mmmmttt', '...lllmd', '..lmmmmml..w', '.lmmymmmmdttw', '.mmmmmmmmd.ww',
+      '.sssssssss..w', '.stwstwsts', '.sssssssss',
+    ],
+    [
+      '.....lll', '....lmgmd', '....mmmmttttt', '...dddddd', '..llllllll', '.lmmmmmmmml', '.dddddddddd', '.sstsstsss',
+      '..ssssssss',
+    ],
+  ],
+  armored: [
+    [
+      '...tttttt', '..tlllllwt', '..tmggmmtttttt', '..tmmmmmtttttt', '..tttttttt', '.tttttttttttt', 'twmmmtwmmmtwmt',
+      'tmmmdtmmmdtmdt', 'tttttttttttttt', 'ssssssssssssss', 'stwsstwsstwsts', '.ssssssssssss',
+    ],
+    [
+      '....lllll', '..llmmmmmll', '..mmggmmmmdt', '..mmmmmmmmdttt', '..ddddddddd', '.lllllllllllll', 'lmmlmmmlmmmlmm',
+      'mmmdmmmdmmmdmm', 'mmddmmddmmddmd', 'dddddddddddddd', '.stsstsstssts', '.ssssssssssss',
+    ],
+  ],
+  assault: [
+    [
+      '.......ww', '...lll..tt', '..lmmmd.tt..', '..mggmmttttttw', '..mmmmmttttttw', '.lllllllll', 'lmmymmymmmlww',
+      'mmmmmmmmmmmdww', 'dddddddddddddw', 'ssssssssssss', 'stwstwstwsts', '.ssssssssss',
+    ],
+    [
+      '..ww.ww', '..tt.tt', '..llllll', '.lmmggmmdtttt', '.mmmmmmmdwwwww', '.ddddddd', '.llllllllll', 'lmmmmmmmmmmll',
+      'mmmddmmmddmmml', 'dddddddddddddd', '.sstsstsstss', '..ssssssssss',
+    ],
+  ],
+  fortress: [
+    [
+      '.tt.......tt', '.ttllllll.tt', '..lmmmmmmdttt', '..mggmggmdwwww', '..mmmmmmmdtttt', '.llllllllllll', '.mmmyymmmmttww',
+      'lmmmmmmmmmdttw', 'mmdmmdmmdmmmmd', 'mmdmmdmmdmmmmd', 'dddddddddddddd', 'ssssssssssssss', 'swtwsswtwsswts', 'ssssssssssssss',
+    ],
+    [
+      '......l..ww', '....lllllwtt', '...lmmmmmdt', '..lmggmggmd', '..mmmmmmmdtttt', '..mmmmmmmdwwww', '.ddddddddd',
+      '.llllllllllll', 'lmmdmmmdmmmdml', 'mmmdmmmdmmmdmm', 'mmmdmmmdmmmdmm', 'dddddddddddddd', 'sttsssttsssttt', '.ssss.ssss.sss',
+    ],
+  ],
+  rocketBuggy: [
+    [
+      '..wwwwwww', '.trtrtrttw', '.tttttttt', '.trtrtrttw', '..wwwwwww', '....tt..gg', '.lmmmmmmmll', '.dmmyymmmmml',
+      '.sss.dddd.sss', 'sswss...sswss', 'swtws...swtws', 'sswss...sswss', '.sss.....sss',
+    ],
+    [
+      '....wwwwww', '...wtttttt', '..wttrtrtw', '...wwwwww', '....tt.ll', '..llmmgggl', '.lmmmmmggmml', 'dmmlllmmmmmmml',
+      '.ddddddddddddd', '.sss....sss', 'sstss..sstss', '.sss....sss',
+    ],
+  ],
+  longArtillery: [
+    [
+      '............ww', '...........ttw', '..........tt', '.........tt', '.......ttt', '..llll.tt', '.lmmmmttt', '.mggmmmtd',
+      '.mmmmmmdd', 'llllllllllll', 'mmymmmmymmmmd', 'ssssssssssssss', 'swtsswtsswtsws', '.ssssssssssss',
+    ],
+    [
+      '............w', '...........tw', '..........tt', '.........tt', '...lllllwt', '..lmmmmwtd', '..mggmmmmd', '..mmmmmmdd',
+      'lllllllllllll', 'dmmmmmmmmmmmmd', '.dddddddddddd', '.stsstsstssts', '..ssssssssss',
+    ],
+  ],
+  antiAir: [
+    [
+      '.........w.w', '........tt.tt', '.......tt.tt', '......tt.tt', '..lll.ttttt', '.lmmmmttt', '.mggmmmmd', '.mmmmmmmd',
+      'llllllllllll', 'mmmyymmmmmmd', 'ssssssssssss', 'stwstwstwsts', '.ssssssssss',
+    ],
+    [
+      '.ww.......w.w', '.wtw.....t.t', '..ww....t.t', '...t.lltlt', '...lmmmmmd', '...mggmmmd', '...ddddddd', '.llllllllllll',
+      'lmmmmmmmmmmmml', 'dddddddddddddd', '.stsstsstsst', '..sssssssss',
+    ],
+  ],
+  samCar: [
+    [
+      '.......rww', '......rwwtt', '.....wwttww', '....wwttwwt', '...ttttwwt', '....ttttt', '.....tt..lll', '....dttd.mgg',
+      'lllllllllmmmm', 'mmyymmmmmmmmd', 'dddddddddddddd', '.sss.sss..sss', 'sswssswss.swss', '.sss.sss..sss',
+    ],
+    [
+      '..........r', '........rww', '.......www.r', '......www.ww', '.....ww.www', '....t..www', '....ttwww', '...dttdd.lll',
+      '.llllllllmggl', 'lmmmmmmmmmmmmm', 'dddddddddddddd', '.stts.stts.stt', '.ssss.ssss.sss',
+    ],
+  ],
+  interceptor: [
+    [
+      '.lll', '.lmmd', '..lmmd', 'yrtmmmd...ll', 'rytmmmmmmmggll', 'yrtmmmmmmmmmmw', '..wwwwwwwrr', '...lmmd', '..lmmd',
+      '.lmmd', '.ddd',
+    ],
+    [
+      'lll', '.lml', '.lmmll', 'yrmmmmmll', 'rymmmmmmmggll', 'yrdmmmmmmmmmmw', '..ddwwwwwwr', '..lmmml', '.lmmd', '.ldd',
+    ],
+  ],
+  attacker: [
+    [
+      '.ttttt.ttttt', '...t.....t', '...tllllllt', '.lmmmmmmmggl', 'rtmmyymmmmggm', 'rtmmmmmmmmmmmd', '.dddmmmmmmdd',
+      '..tttttttt', '.wwrr.wwwrr', '.tttt.tttt',
+    ],
+    [
+      'll......', 'lml...ll', 'lmml.lmml', 'yrmmmmmmmggl', 'rymmmmmmmmggml', 'yrdmmmmmmmmmmt', '..dddmmmmddttw', '....lmmd',
+      '..wwwrwwwr', '..tttttttt',
+    ],
+  ],
+  mine: [
+    [
+      '......rr', '......yy', '.w...tttt...w', '..wttttttttw', '..ttmmmmmmtt', '.ttmmrmmrmmtt', '.ssssssssssss', '..w.ss..ss.w',
+    ],
+    [
+      '......w', '......t', '.w....t....w', '..t.lllll.t', '...lmmmmmd', '..lmmrrrmmd', '..ddddddddd', '.s.sssssss.s', 's...s...s...s',
+    ],
+  ],
+  cannon: [
+    [
+      '............ww', '..........wttw', '.........wtttw', '.......wtttw', '......wtttw', '....wwttt', '...wttttt', '..lttttd',
+      '.lmmttmmd', '.mmmmmmmd', 'lmmyyyymmd', 'mmmmmmmmmd', 'tttttttttttt', 'ss..ssss..ss',
+    ],
+    [
+      '............w', '...........wtw', '..........wtw', '.........wtw', '........wtw', '..lll..wtw', '.lmmmlwtw', '.mggmmttd',
+      '.mmmmmmmd', '..dmmmmd', '..lmmmml', '.lmmddmml', 'sttttttttts', 'ss...s...ss',
+    ],
+  ],
+  truck: [
+    [
+      '.tttttttt', '.twwwwwwt', '.tssssssts.lll', '.twwwwwwtslmgg', '.tssssssttmmgg', '.ttttttttmmmmm', 'dmmmyymmmmmmmy',
+      'dddddddddddddd', '.sss..sss.sss', 'sswss.swsssws', '.sss..sss.sss',
+    ],
+    [
+      '.lllllllll', 'lmmmmmmmmd.ll', 'mmmddddmmdlmgg', 'mmmmmmmmmdmmgg', 'mmmmmmmmmdmmmm', 'dddddddddddddd', '.sssssssssssss',
+      '.stts.stts.stt', '..ss...ss...ss',
+    ],
+  ],
+  airlifter: [
+    [
+      '.tttttt.tttttt', 'l...t......t', 'ml..t......t', 'mmlllllllllll', 'mmmmmmmmmmmmgl', '.dmmmyyyymmmgg', '..dmmmmmmmmmmm',
+      '..ttttttttmmmd', '..tsssssst.ss', '..tttttttt', '..ss....ss',
+    ],
+    [
+      'lll', 'dmml...wwwww', '.mmmllllllll', '.mmmmmmmmmmmll', '.dmmmmmmmmmggm', '..lllllllmmmmm', '.ymmmmmmmlmmmd', '..ddddddddddd',
+      '...tt....tt', '..sss...sss',
+    ],
+  ],
 };
 
 const STEEL: Record<string, Color> = { s: '222', t: '444', w: '666', g: '267', y: '771', r: '720', k: '000' };
-export const SIDE_COLORS: readonly [Record<'d' | 'm' | 'l', Color>, Record<'d' | 'm' | 'l', Color>] = [
+export type SideColors = Record<'d' | 'm' | 'l', Color>;
+export const SIDE_COLORS: readonly [SideColors, SideColors] = [
   { d: '520', m: '740', l: '762' },
   { d: '124', m: '357', l: '677' },
 ];
@@ -107,7 +275,7 @@ export function sprite(type: UnitTypeId, side: Side, mode: 'normal' | 'done' | '
 /** 1桁の機数表示用の 3×5 数字。 */
 const DIGIT_ROWS: Record<number, readonly number[]> = {
   1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1],
-  5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 2, 2], 8: [7, 5, 7, 5, 7],
+  5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 2, 2], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7],
 };
 
 export function smallDigit(ctx: CanvasRenderingContext2D, n: number, x: number, y: number, color: Color): void {

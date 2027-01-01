@@ -26,7 +26,7 @@ canvas.addEventListener('click', (e) => app.click(...toScreen(e)));
 addEventListener('contextmenu', (e) => { e.preventDefault(); app.cancel(); });
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
-  app.scrollBy(Math.sign(e.deltaX) * 10, Math.sign(e.deltaY) * 10);
+  app.wheel(e.deltaX, e.deltaY);
 }, { passive: false });
 
 const KEYS: Record<string, Button> = {

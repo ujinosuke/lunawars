@@ -68,6 +68,7 @@ export class BattleScene {
     }).length;
     const color = SIDE_COLORS[side].l;
     text(ctx, def.names[side], ox + 2, 3, color);
+    if (p.unit.exp > 0) text(ctx, `★${p.unit.exp}`, ox + VIEW.w - 26, 3, '770', 'right');
     text(ctx, `${def.kind} ${p.role}`, ox + 2, 15, '566');
     panel(ctx, ox + VIEW.w - 22, 5, 20, 20);
     text(ctx, String(alive), ox + VIEW.w - 12, 9, '777', 'center');

@@ -1,19 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { attackTargets, canAttack, isSurrounded, LUCK, luckFrom, matchup, remaining } from '../src/core/combat';
+import { attackTargets, canAttack, expGain, isSurrounded, LUCK, luckFrom, matchup, remaining } from '../src/core/combat';
 import { apply } from '../src/core/game';
 import { distance, neighbors, sameHex } from '../src/core/hex';
-import { hexKey, reachable } from '../src/core/movement';
-import { createGame, getUnit, type GameState } from '../src/core/state';
-import { MAP_RILLE, type MapDef } from '../src/data/maps';
-import type { Side, UnitTypeId } from '../src/data/units';
+import { hexKey, reachable, unloadHexes } from '../src/core/movement';
+import { createGame, factoryAt, forces, getUnit, unitAt, type GameState, type Unit } from '../src/core/state';
+import { MAPS, type MapDef } from '../src/data/maps';
+import { UNITS, type Side, type UnitTypeId } from '../src/data/units';
 
 type U = [Side, UnitTypeId, number, number, number?];
 
 /** 9×9 の道路マップ（地形効果0）。tiles で一部の地形を上書きする。司令塔は左上と右下。 */
-function setup(units: U[], tiles: Record<string, string> = {}): GameState {
+function setup(units: U[], tiles: Record<string, string> = {}, stock: MapDef['stock'] = []): GameState {
   const rows = Array.from({ length: 9 }, (_, r) =>
     Array.from({ length: 9 }, (_, c) => tiles[`${c},${r}`] ?? (c + r === 0 ? 'A' : c + r === 16 ? 'B' : '=')).join(''));
-  const map: MapDef = { name: 'test', rows, units: units.map(([side, type, c, r]) => ({ side, type, c, r })) };
+  const map: MapDef = { name: 'test', rows, units: units.map(([side, type, c, r]) => ({ side, type, c, r })), stock };
   const s = createGame(map, 1);
   return { ...s, units: s.units.map((u, i) => ({ ...u, count: units[i][4] ?? 8 })) };
 }
@@ -228,8 +228,185 @@ describe('勝敗と手番', () => {
   });
 });
 
-describe('試作マップ', () => {
-  const s = createGame(MAP_RILLE, 1);
+const act = (s: GameState, ...actions: Parameters<typeof apply>[1][]): GameState =>
+  actions.reduce((x, a) => apply(x, a).state, s);
+const move = (unit: number, c: number, r: number) => ({ type: 'move', unit, to: { c, r } }) as const;
+const unload = (unit: number, c: number, r: number) => ({ type: 'unload', unit, to: { c, r } }) as const;
+const END = { type: 'endPhase' } as const;
+const edit = (s: GameState, id: number, patch: Partial<Unit>): GameState =>
+  ({ ...s, units: s.units.map((u) => (u.id === id ? { ...u, ...patch } : u)) });
+
+describe('部隊の性能', () => {
+  it('23種あり、両軍の名前は重複しない', () => {
+    const defs = Object.values(UNITS);
+    expect(defs).toHaveLength(23);
+    expect(new Set(defs.flatMap((d) => d.names)).size).toBe(46);
+  });
+  it('軽車両は平地2・丘4で、荒地と山と谷に入れない', () => {
+    const s = setup([[0, 'bike', 4, 4]], { '4,3': '.', '4,5': 'h', '5,4': 'w', '3,4': 'M', '5,3': 'v' });
+    const r = reach(s, 0);
+    expect([r.get('4,3')?.cost, r.get('4,5')?.cost]).toEqual([2, 4]);
+    for (const k of ['5,4', '3,4', '5,3']) expect(r.has(k)).toBe(false);
+  });
+  it('砲撃バギーは地上を2マス先だけ、航空機は隣を撃つ', () => {
+    const s = setup([[0, 'rocketBuggy', 4, 4], [1, 'tank', 4, 3], [1, 'tank', 4, 2], [1, 'tank', 4, 1], [1, 'fighter', 4, 5]]);
+    expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([2, 4]);
+  });
+  it('対空ミサイル車は航空機だけを射程2〜5で撃つ', () => {
+    const s = setup([[0, 'samCar', 4, 7], [1, 'fighter', 4, 6], [1, 'fighter', 4, 2], [1, 'tank', 4, 4], [1, 'fighter', 4, 1]]);
+    expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([2]);
+  });
+  it('地雷と固定砲は動けないが、ZOCと防御支援はある', () => {
+    const s = setup([[0, 'mine', 4, 4], [0, 'cannon', 0, 4], [1, 'tank', 4, 2], [0, 'tank', 5, 3]]);
+    expect(reach(s, 0).size + reach(s, 1).size).toBe(0);
+    expect(() => apply(s, move(0, 4, 5))).toThrow();
+    const foe = { ...s, side: 1 as const };
+    expect(reachable(foe, getUnit(foe, 2), 4).has('4,5')).toBe(false);
+    expect(match(act(foe, move(2, 4, 3)), 2, 3).defender.support).toBe(40);
+  });
+});
+
+describe('工場', () => {
+  const F = { '4,4': 'F' };
+  const stock = (...units: UnitTypeId[]) => [{ c: 4, r: 4, units }];
+
+  it('歩兵は中立工場を占領して★4を得る。中の部隊と一緒に次の自軍フェイズから発進できる', () => {
+    const before = edit(setup([[0, 'infantry', 4, 5, 3], [1, 'tank', 8, 0]], F, stock('tank', 'fighter')), 0, { exp: 1 });
+    const out = apply(before, move(0, 4, 4));
+    expect(out.events.map((e) => e.type)).toEqual(['moved', 'factoryCaptured']);
+    let s = out.state;
+    expect(unitAt(s, { c: 4, r: 4 })).toBeUndefined();
+    expect(factoryAt(s, { c: 4, r: 4 })).toMatchObject({ owner: 0 });
+    expect(getUnit(s, 0)).toMatchObject({ count: 8, exp: 5 });
+    for (const id of [0, 2, 3]) expect(() => apply(s, move(id, 4, 3))).toThrow();
+    s = act(s, END, END, move(2, 4, 3));
+    expect(getUnit(s, 2)).toMatchObject({ side: 0, moved: true, pos: { c: 4, r: 3 } });
+    expect(factoryAt(s, { c: 4, r: 4 })?.units.map((u) => u.id)).toEqual([3, 0]);
+  });
+  it('歩兵系3種だけが中立と敵の工場に入れる', () => {
+    for (const ch of ['F', 'b']) for (const type of Object.keys(UNITS) as UnitTypeId[]) {
+      const s = setup([[0, type, 4, 5]], { '4,4': ch });
+      expect(reach(s, 0).has('4,4'), type).toBe(['infantry', 'heavyInfantry', 'bike'].includes(type));
+    }
+  });
+  it('他の部隊は中立工場を通り抜けられるが、止まれない', () => {
+    const wall = Object.fromEntries(Array.from({ length: 9 }, (_, c) => [`${c},4`, 'M']));
+    const r = reach(setup([[0, 'tank', 4, 5]], { ...wall, '4,4': 'F' }), 0);
+    expect([r.has('4,4'), r.has('4,3')]).toEqual([false, true]);
+  });
+  it('自軍工場に入ると全回復し、次の番まで発進できない。★は残る', () => {
+    let s = edit(setup([[0, 'tank', 4, 5, 2], [1, 'tank', 8, 0]], { '4,4': 'a' }), 0, { exp: 3 });
+    s = act(s, move(0, 4, 4));
+    expect(getUnit(s, 0)).toMatchObject({ count: 8, exp: 3 });
+    expect(() => apply(s, move(0, 4, 3))).toThrow();
+    expect(getUnit(act(s, END, END, move(0, 4, 3)), 0).pos).toEqual({ c: 4, r: 3 });
+  });
+  it('発進した部隊は隣の敵を攻撃できるが、間接攻撃はできない', () => {
+    const s = setup([[1, 'tank', 4, 2]], { '4,4': 'a' }, stock('tank', 'artillery'));
+    expect(attackTargets(act(s, move(1, 4, 3)), getUnit(act(s, move(1, 4, 3)), 1))).toHaveLength(1);
+    const t = act(s, move(2, 4, 5));
+    expect(attackTargets(t, getUnit(t, 2))).toHaveLength(0);
+  });
+  it('敵の工場や中立工場からは発進できない', () => {
+    for (const ch of ['F', 'b']) {
+      const s = setup([[0, 'tank', 0, 1]], { '4,4': ch }, stock('tank'));
+      expect(() => apply(s, move(1, 4, 3))).toThrow();
+    }
+  });
+  it('敵の最後の部隊がいる工場を奪うと勝ち', () => {
+    const s = setup([[0, 'infantry', 4, 5]], { '4,4': 'b' }, stock('tank'));
+    expect(act(s, move(0, 4, 4)).result).toEqual({ winner: 0, reason: 'annihilation' });
+  });
+});
+
+describe('輸送', () => {
+  it('輸送車は歩兵系と設置兵器、輸送機は地上部隊すべてを積める', () => {
+    const list = (carrier: UnitTypeId) => (Object.keys(UNITS) as UnitTypeId[]).filter((type) => {
+      const s = setup([[0, carrier, 4, 3]], { '4,4': 'a' }, [{ c: 4, r: 4, units: [type] }]);
+      return reach(s, 1).has('4,3');
+    });
+    expect(list('truck').sort()).toEqual(['bike', 'cannon', 'heavyInfantry', 'infantry', 'mine']);
+    expect(list('airlifter')).toHaveLength(23 - 4); // 航空機4種以外
+  });
+  it('積んだあと輸送ユニットは動けるが、降ろせるのは次の番から', () => {
+    let s = setup([[0, 'truck', 4, 4], [0, 'infantry', 4, 5], [1, 'tank', 8, 0]]);
+    s = act(s, move(1, 4, 4));
+    expect(s.units).toHaveLength(2);
+    expect(getUnit(s, 0).cargo).toMatchObject({ id: 1 });
+    s = act(s, move(0, 1, 4));
+    expect(() => apply(s, unload(0, 1, 5))).toThrow();
+    s = act(s, END, END, move(0, 1, 6), unload(0, 1, 7));
+    expect(getUnit(s, 0).cargo).toBeNull();
+    expect(getUnit(s, 1)).toMatchObject({ pos: { c: 1, r: 7 }, moved: true });
+    expect(() => apply(s, move(1, 1, 8))).toThrow();
+  });
+  it('降ろせるのは空いた道路・橋・平地と自軍工場だけ。工場なら格納される', () => {
+    const base = setup([[0, 'airlifter', 4, 4], [0, 'tank', 5, 3]], { '4,3': 'h', '4,5': 'F', '3,3': 'a', '3,4': '.', '5,4': 'w' });
+    const s = act(edit(base, 0, { cargo: { ...getUnit(base, 1), id: 9, count: 2 } }));
+    expect(unloadHexes(s, getUnit(s, 0)).map(hexKey).sort()).toEqual(['3,3', '3,4']);
+    expect(getUnit(act(s, unload(0, 3, 3)), 9)).toMatchObject({ count: 8, finished: true });
+  });
+  it('積めるのは1部隊だけ。荷のある輸送車は輸送機に載らないが、空なら載る', () => {
+    const s = setup([[0, 'truck', 4, 4], [0, 'infantry', 4, 5], [0, 'infantry', 5, 4], [0, 'airlifter', 4, 3]]);
+    expect(reach(s, 0).has('4,3')).toBe(true);
+    const loaded = act(s, move(1, 4, 4));
+    expect(reach(loaded, 0).has('4,3')).toBe(false);
+    expect(reach(loaded, 2).has('4,4')).toBe(false);
+  });
+  it('固定砲は工場から隣の輸送車に積み、置いたあとは積み直せない', () => {
+    let s = setup([[0, 'truck', 4, 3], [1, 'tank', 8, 0]], { '4,4': 'a' }, [{ c: 4, r: 4, units: ['cannon'] }]);
+    s = act(s, move(2, 4, 3), END, END, unload(0, 4, 2), END, END);
+    expect(getUnit(s, 2).pos).toEqual({ c: 4, r: 2 });
+    expect(() => apply(s, move(2, 4, 3))).toThrow();
+  });
+  it('輸送ユニットが減ると積荷もその機数までになり、全滅すると失われる', () => {
+    const base = setup([[0, 'fortress', 4, 3], [1, 'airlifter', 4, 4, 3], [1, 'infantry', 8, 0]]);
+    // 要塞戦車の対空攻撃。乱数の種を変えて、減った場合と全滅した場合の両方を確かめる
+    const s = edit(base, 1, { cargo: { ...getUnit(base, 0), id: 9, side: 1, count: 8 } });
+    const weak = edit(s, 0, { count: 3 });
+    const seen = new Set<string>();
+    for (let seed = 0; seed < 300; seed++) {
+      const t = apply({ ...weak, seed }, { type: 'attack', unit: 0, target: 1 }).state.units.find((u) => u.id === 1);
+      if (!t) seen.add('dead');
+      else if (t.count < 3) { expect(t.cargo?.count).toBe(t.count); seen.add('hurt'); }
+      else { expect(t.cargo?.count).toBe(8); seen.add('safe'); }
+    }
+    expect([...seen].sort()).toEqual(['dead', 'hurt', 'safe']);
+  });
+  it('積荷のある輸送ユニットを格納すると、両方が別々に並ぶ', () => {
+    const base = setup([[0, 'truck', 4, 5, 2], [0, 'infantry', 4, 6, 2]], { '4,4': 'a' });
+    const s = act(base, move(1, 4, 5), move(0, 4, 4));
+    expect(factoryAt(s, { c: 4, r: 4 })?.units.map((u) => [u.id, u.count, u.cargo])).toEqual([[0, 8, null], [1, 8, null]]);
+  });
+});
+
+describe('経験値', () => {
+  it('攻撃側は全滅させて2・損害なしで0、防御側は無傷で2、ほかは1', () => {
+    const d = getUnit(setup([[1, 'tank', 4, 4]]), 0);
+    expect([expGain(d, [8, 0]), expGain(d, [8, 8]), expGain(d, [5, 3])]).toEqual([[2, 1], [0, 2], [1, 1]]);
+  });
+  it('与えるダメージだけが増え、★7で2倍、上限は8', () => {
+    expect(remaining(8, 50, 50, 8, 10, 0)).toBe(6); // 850-200
+    expect(remaining(8, 50, 50, 8, 10, 7)).toBe(4); // 850-400
+    expect(remaining(8, 50, 50, 8, 10, 8)).toBe(4);
+    const s = edit(setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'tank', 8, 0]]), 0, { exp: 7 });
+    expect(getUnit(act(s, { type: 'attack', unit: 0, target: 1 }), 0).exp).toBe(8);
+  });
+});
+
+describe('全滅の判定', () => {
+  it('地雷だけが残っても全滅。積荷と自軍工場の部隊は戦力に数える', () => {
+    const s = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'mine', 8, 0]]);
+    const attack = { type: 'attack', unit: 0, target: 1 } as const;
+    expect(act(s, attack).result).toEqual({ winner: 0, reason: 'annihilation' });
+    const t = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1]], { '8,0': 'b' }, [{ c: 8, r: 0, units: ['tank', 'mine'] }]);
+    expect(act(t, attack).result).toBeNull();
+    expect(forces(t, 1)).toHaveLength(2);
+  });
+});
+
+describe.each(MAPS.map((m) => [m.name, m] as const))('マップ %s', (_, map) => {
+  const s = createGame(map, 1);
   it('点対称で、両軍の部隊が同じ', () => {
     const at = (c: number, r: number) => s.terrain[r * s.cols + c];
     for (let r = 0; r < s.rows; r++) for (let c = 0; c < s.cols; c++) {
@@ -237,16 +414,38 @@ describe('試作マップ', () => {
     }
     expect(s.units.filter((u) => u.side === 0)).toHaveLength(s.units.length / 2);
   });
-  it('部隊は重ならず、入れる地形にいて、初手で敵に届かない', () => {
+  it('部隊は重ならず、入れる地形にいる', () => {
     expect(new Set(s.units.map((u) => hexKey(u.pos))).size).toBe(s.units.length);
     for (const u of s.units) {
       expect(reachable(s, u).size).toBeGreaterThan(0);
       const t = s.terrain[u.pos.r * s.cols + u.pos.c];
-      expect(['mountain', 'valley']).not.toContain(t);
+      expect(['mountain', 'valley', 'factory', 'camp']).not.toContain(t);
     }
   });
   it('歩兵も車両も敵の司令塔まで道がつながっている', () => {
     const empty = { ...s, units: s.units.filter((u) => u.side === 0) };
-    for (const u of empty.units) expect(reachable({ ...empty, units: [u] }, u, 99).has(hexKey(s.camps[1]))).toBe(true);
+    for (const u of empty.units) expect(reachable({ ...empty, units: [u] }, u, 199).has(hexKey(s.camps[1])), u.type).toBe(true);
   });
+  it('工場と中身も点対称', () => {
+    for (const f of s.factories) {
+      const pair = factoryAt(s, { c: s.cols - 1 - f.pos.c, r: s.rows - 1 - f.pos.r });
+      expect(pair?.units.map((u) => u.type)).toEqual(f.units.map((u) => u.type));
+      expect(pair?.owner).toBe(f.owner === null ? null : 1 - f.owner);
+    }
+  });
+});
+
+it('工場マップに全23種が登場する', () => {
+  const s = createGame(MAPS[0], 1);
+  const all = [...s.units, ...s.factories.flatMap((f) => f.units)].flatMap((u) => (u.cargo ? [u, u.cargo] : [u]));
+  expect(new Set(all.map((u) => u.type)).size).toBe(23);
+});
+
+it('先手の地上部隊は、初手で敵の隣まで届かない（工場マップ）', () => {
+  const s = createGame(MAPS[0], 1);
+  for (const u of s.units.filter((x) => x.side === 0 && UNITS[x.type].moveClass !== 'air')) {
+    for (const { hex } of reachable(s, u).values()) {
+      expect(s.units.some((e) => e.side === 1 && distance(hex, e.pos) <= 1), u.type).toBe(false);
+    }
+  }
 });

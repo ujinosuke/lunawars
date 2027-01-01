@@ -1,8 +1,9 @@
 import { neighbors, type Hex } from '../core/hex';
 import { inMap, terrainAt, type GameState } from '../core/state';
 import type { TerrainId } from '../data/terrain';
+import type { Side } from '../data/units';
 import { css, makeCanvas, noise, type Color, type Ctx } from './gfx';
-import { SIDE_COLORS } from './sprites';
+import { SIDE_COLORS, type SideColors } from './sprites';
 
 export const HEX_W = 24;
 export const HEX_H = 20;
@@ -89,6 +90,35 @@ function camp(plot: Plot, side: 0 | 1): void {
   for (const [x, y] of [[13, 1], [14, 1], [15, 1], [13, 2], [14, 2], [13, 3]]) plot(x, y, c.m);
 }
 
+const NEUTRAL: SideColors = { d: '333', m: '555', l: '666' };
+
+/** のこぎり屋根と煙突のある建物。屋根が持ち主の色になる。 */
+function factory(plot: Plot, c: SideColors): void {
+  for (let y = 0; y < 15; y++) {
+    for (let x = 0; x < 16; x++) {
+      const roof = 3 + (x % 5); // 屋根の上端。5px ごとに段ができる
+      const chimney = x >= 12 && x <= 13;
+      if (x === 15 && y >= 5) plot(x + 4, y + 3, '111');
+      else if (chimney && y < 7) plot(x + 4, y + 3, y === 0 ? '720' : x === 12 ? '555' : '333');
+      else if (x < 15 && y >= 8) {
+        const door = x >= 5 && x <= 9 && y >= 10;
+        plot(x + 4, y + 3, y === 14 ? '111' : door ? (y % 2 ? '222' : '001') : y === 8 ? '222' : x % 4 === 2 && y === 11 ? '771' : x < 8 ? '555' : '444');
+      } else if (x < 15 && y >= roof) plot(x + 4, y + 3, y === roof ? c.l : x % 5 === 0 ? c.d : c.m);
+    }
+  }
+}
+
+const factoryCache = new Map<Side | null, HTMLCanvasElement>();
+
+export function factoryImage(owner: Side | null): HTMLCanvasElement {
+  const cached = factoryCache.get(owner);
+  if (cached) return cached;
+  const ctx = makeCanvas(HEX_W, HEX_H);
+  factory(hexPlot(ctx, 0, 0), owner === null ? NEUTRAL : SIDE_COLORS[owner]);
+  factoryCache.set(owner, ctx.canvas);
+  return ctx.canvas;
+}
+
 const DIRS = [[0, -10], [9, -5], [9, 5], [0, 10], [-9, 5], [-9, -5]] as const;
 
 /** 中心から dir 番目の隣へ向かう帯の中か。t は中心線からの距離。 */
@@ -130,7 +160,7 @@ function valley(plot: Plot, h: Hex, open: boolean[]): void {
   }
 }
 
-const isRoadLike = (t: TerrainId): boolean => t === 'road' || t === 'bridge' || t === 'camp';
+const isRoadLike = (t: TerrainId): boolean => t === 'road' || t === 'bridge' || t === 'factory' || t === 'camp';
 const isValleyLike = (t: TerrainId): boolean => t === 'valley' || t === 'bridge';
 
 function paint(plot: Plot, s: GameState, h: Hex): void {
@@ -150,6 +180,7 @@ function paint(plot: Plot, s: GameState, h: Hex): void {
       road(plot, roadDirs, false);
       camp(plot, h.c === s.camps[0].c && h.r === s.camps[0].r ? 0 : 1);
       break;
+    case 'factory': road(plot, roadDirs, false); break; // 建物は持ち主の色で factoryImage が重ねる
     case 'plain': {
       const n = noise(h.c, h.r, 9);
       if (n < 0.3) crater(plot, 6 + Math.floor(n * 40), 7 + Math.floor(n * 20), 1);
