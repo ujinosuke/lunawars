@@ -11,7 +11,7 @@ const SKIP = { x: 208, w: 44, h: 14 };
 /** 1文字を出す時間。 */
 const CHAR_MS = 28;
 const FACE = 48;
-const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0, law: 1 };
+const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0, sena: 0, law: 1 };
 
 /** 話し手の顔。宇宙服のヘルメットごしに描く。 */
 function face(who: CastId): HTMLCanvasElement {
@@ -32,6 +32,13 @@ function face(who: CastId): HTMLCanvasElement {
     p.box('s', 19, 33, 10, 2, 0, false);
     p.disc('g', 18, 23, 5.5, 3).disc('g', 30, 23, 5.5, 3).box('s', 23, 22, 2, 2, 1);
     p.poly('b', [9, 17, 12, 6, 36, 6, 39, 17], 2).box('b', 6, 15, 36, 4, 1).disc('y', 24, 10, 3);
+  } else if (who === 'sena') {
+    // 飛行帽と額のゴーグル、首に巻いた布
+    p.poly('b', [5, 47, 11, 38, 37, 38, 43, 47]).box('s', 14, 16, 20, 20, 4);
+    p.poly('b', [9, 34, 9, 15, 15, 6, 33, 6, 39, 15, 39, 34, 33, 36, 33, 19, 15, 19, 15, 36], 1);
+    p.box('s', 9, 11, 30, 3, 1).disc('g', 18, 12, 5, 3, 4).disc('g', 30, 12, 5, 3, 4);
+    p.box('s', 18, 23, 3, 4, 0, false).box('s', 27, 23, 3, 4, 0, false).px('s', 1, 21, 31, 22, 32, 23, 32, 24, 32, 25, 32, 26, 31);
+    p.poly('r', [12, 36, 36, 36, 34, 42, 14, 42]).poly('r', [30, 40, 36, 40, 39, 47, 33, 47]);
   } else {
     // 角ばった軍用ヘルメットと、細い赤の目
     p.poly('b', [2, 47, 7, 36, 41, 36, 46, 47]).box('y', 7, 40, 7, 2, 2, false).box('y', 7, 43, 7, 2, 2, false);
