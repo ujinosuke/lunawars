@@ -673,7 +673,7 @@ export class App {
   /** 戦う前の物語を見せてから、面を始める。 */
   private playStage(i: number): void {
     const { before, map } = STAGES[i];
-    this.sound.bgm('title');
+    this.sound.bgm('briefing');
     this.tell(STAGES[i], before, () => this.startStage(map));
   }
 

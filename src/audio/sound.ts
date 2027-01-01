@@ -1,5 +1,5 @@
 import { renderSfx, type Sfx } from './sfx';
-import { renderSong, SONGS, type SongName } from './songs';
+import { introOf, renderSong, SONGS, type SongName } from './songs';
 import { RATE } from './synth';
 
 const STORE_KEY = 'lunawars-sound';
@@ -123,6 +123,8 @@ export class Sound {
     const source = ctx.createBufferSource();
     source.buffer = this.songs.get(name)!;
     source.loop = SONGS[name].loop;
+    source.loopStart = introOf(SONGS[name]);
+    source.loopEnd = source.buffer.duration;
     const gain = ctx.createGain();
     source.connect(gain).connect(this.master!);
     source.start();

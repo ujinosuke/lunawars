@@ -136,11 +136,14 @@ export function parseMml(mml: string): { tones: Tone[]; beats: number } {
   return { tones, beats: beat };
 }
 
-/** 'Am7' 'FM7' 'B-' などの和音を、根音、3度、5度、あれば7度の高さで返す。 */
+/** 'Am7' 'FM7' 'B-' などの和音を、根音、3度、5度、あれば7度の高さで返す。/ より後ろの低音は見ない。 */
 export function chordTones(name: string): number[] {
-  const m = name.match(/^([A-G])([+-]?)(m?)(M?7)?$/);
+  const m = name.match(/^([A-G])([+-]?)(m?)(M?7)?(?:\/[A-G][+-]?)?$/);
   if (!m) throw new Error(`読めない和音: ${name}`);
   const root = (NAMES[m[1].toLowerCase()] + (m[2] === '+' ? 1 : m[2] === '-' ? 11 : 0)) % 12;
   const seventh = m[4] === 'M7' ? [root + 11] : m[4] ? [root + 10] : [];
   return [root, root + (m[3] ? 3 : 4), root + 7, ...seventh];
 }
+
+/** 和音の低音の高さ（0〜11）。A-m/C なら C、/ がなければ根音。 */
+export const bassOf = (name: string): number => chordTones(name.split('/').pop()!)[0];

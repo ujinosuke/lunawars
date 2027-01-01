@@ -11,20 +11,22 @@ describe('音', () => {
   });
   for (const [name, song] of Object.entries<Song>(SONGS)) {
     it(`曲 ${name}: 小節の長さがそろい、長い音は和音に合い、音が割れない`, () => {
-      const chords = song.chords.split(' ');
-      const bars = song.lead.split('|');
-      expect(bars.length).toBe(chords.length);
-      bars.forEach((bar, i) => {
-        const { tones, beats } = parseMml(bar);
-        expect(beats, `${i + 1}小節目`).toBe(4);
-        const chord = chordTones(chords[i]).map((t) => t % 12);
-        // 2拍以上のばす音は、和音の音と半音でぶつからない
-        for (const t of tones.filter((x) => x.beats >= 2)) {
-          const near = Math.min(...chord.map((c) => Math.min((t.midi - c + 120) % 12, (c - t.midi + 120) % 12)));
-          expect(near, `${i + 1}小節目`).not.toBe(1);
-        }
-      });
-      for (const p of [...song.arp, ...(song.stabs ?? []), ...song.bass, ...song.drums, ...song.hats]) expect(p.length).toBe(16);
+      for (const part of [song, ...(song.intro ? [song.intro] : [])]) {
+        const chords = part.chords.split(' ');
+        const bars = part.lead.split('|');
+        expect(bars.length).toBe(chords.length);
+        bars.forEach((bar, i) => {
+          const { tones, beats } = parseMml(bar);
+          expect(beats, `${i + 1}小節目`).toBe(4);
+          const chord = chordTones(chords[i]).map((t) => t % 12);
+          // 2拍以上のばす音は、和音の音と半音でぶつからない
+          for (const t of tones.filter((x) => x.beats >= 2)) {
+            const near = Math.min(...chord.map((c) => Math.min((t.midi - c + 120) % 12, (c - t.midi + 120) % 12)));
+            expect(near, `${i + 1}小節目`).not.toBe(1);
+          }
+        });
+        for (const p of [...part.arp, ...(part.stabs ?? []), ...part.bass, ...part.drums, ...part.hats]) expect(p.length).toBe(16);
+      }
       const steps = renderSong(song);
       let r = steps.next();
       while (!r.done) r = steps.next();
