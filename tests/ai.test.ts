@@ -3,6 +3,7 @@ import { nextActions } from '../src/core/ai';
 import { apply, type GameEvent } from '../src/core/game';
 import { createGame, unitAt, type GameState } from '../src/core/state';
 import { MAP_SMELTER, MAPS, type MapDef } from '../src/data/maps';
+import { STAGES } from '../src/data/stages';
 import type { Side, UnitTypeId } from '../src/data/units';
 
 type U = [Side, UnitTypeId, number, number, number?];
@@ -96,7 +97,7 @@ describe('敵AI', () => {
     expect(s).toEqual(copy);
   });
 
-  it.each(MAPS.map((m) => [m.name, m] as const))('%s を最後まで反則なしで戦える', (_, map) => {
+  it.each([...MAPS, ...STAGES.map((x) => x.map)].map((m) => [m.name, m] as const))('%s を最後まで反則なしで戦える', (_, map) => {
     let s = createGame(map, 1);
     while (!s.result) s = playPhase(s).state;
     expect(s.result.reason).not.toBe('surrender');
