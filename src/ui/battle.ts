@@ -22,9 +22,9 @@ const FIRE_AT = 1400;
 /** 最後の撃破から、経験値を見せるまで。 */
 const EXP_WAIT_MS = 600;
 /** 星が1つずつともる間隔。 */
-const STAR_MS = 220;
+const STAR_MS = 420;
 /** 経験値を見せてから、画面を閉じるまで。 */
-const EXP_MS = 2000;
+const EXP_MS = 2300;
 
 type ShotKind = 'bullet' | 'shell' | 'missile' | 'lob' | 'rocketLob';
 
@@ -306,6 +306,17 @@ export class BattleScene {
       const color = i >= shown ? '233' : fresh && now - this.starAt(team, i) < 160 ? '777' : fresh ? '772' : '750';
       text(ctx, '★', Math.round(x + 7 + i * 12.4), y + 17, color);
     }
+    // ともった星から十字の光が広がり、まわりに小さな光が散る
+    for (let i = unit.exp; i < shown; i++) {
+      const age = now - this.starAt(team, i);
+      if (age < 110) frame(ctx, '777', x - 1, y - 1, w + 2, 48);
+      twinkle(ctx, Math.round(x + 12 + i * 12.4), y + 22, age, 17, 460);
+      for (let k = 0; k < 7; k++) {
+        const a = noise(k, i, 101) * Math.PI * 2;
+        const d = 10 + noise(k, i, 102) * 22 + age * 0.012;
+        twinkle(ctx, Math.round(x + 12 + i * 12.4 + Math.cos(a) * d), Math.round(y + 22 + Math.sin(a) * d * 0.8), age - 70 - k * 45, 3 + (k % 3), 260);
+      }
+    }
     const rate = (n: number): string => `×${EXP_PERCENT[n] / 100}`;
     const grown = shown === expAfter && EXP_PERCENT[expAfter] > EXP_PERCENT[unit.exp];
     text(ctx, '威力', x + 7, y + 30, '566');
@@ -377,6 +388,19 @@ function flash(ctx: Ctx, x: number, y: number, dir: number, age: number, kind: S
   blob(ctx, '740', x + dir * 2, y, big + 1);
   rect(ctx, '771', dir > 0 ? x : x - big * 2, y - 1, big * 2, 3);
   blob(ctx, '777', x + dir, y, big - 1);
+}
+
+/** 十字にきらめく光。size まで伸びて消える。 */
+function twinkle(ctx: Ctx, x: number, y: number, age: number, size: number, life: number): void {
+  if (age < 0 || age > life) return;
+  const f = age / life;
+  const r = Math.round(size * (f < 0.25 ? f * 4 : 1 - (f - 0.25) / 0.75));
+  const core = Math.round(r / 3);
+  rect(ctx, '772', x - r, y, r * 2 + 1, 1);
+  rect(ctx, '772', x, y - r, 1, r * 2 + 1);
+  for (let i = 1; i <= core; i++) for (const [dx, dy] of [[i, i], [-i, i], [i, -i], [-i, -i]]) rect(ctx, '775', x + Math.round(dx * 0.7), y + Math.round(dy * 0.7), 1, 1);
+  rect(ctx, '777', x - core, y - 1, core * 2 + 1, 3);
+  rect(ctx, '777', x - 1, y - core, 3, core * 2 + 1);
 }
 
 function puff(ctx: Ctx, x: number, y: number, age: number, seed: number): void {

@@ -24,6 +24,8 @@ export const WAVES = {
   brass: wave((x) => sin(x) + 0.7 * sin(2 * x) + 0.5 * sin(3 * x) + 0.35 * sin(4 * x) + 0.2 * sin(5 * x)),
   /** 笛と鈴のあいだ */
   bell: wave((x) => sin(x) + 0.45 * sin(4 * x) + 0.2 * sin(7 * x)),
+  /** 遠くの合唱やオルガンふう */
+  choir: wave((x) => sin(x) + 0.35 * sin(2 * x) + 0.18 * sin(3 * x) + 0.08 * sin(4 * x)),
   /** 太い低音 */
   bass: wave((x) => sin(x) + 0.55 * sin(2 * x) + 0.3 * sin(3 * x) + 0.1 * sin(6 * x)),
 } as const;
