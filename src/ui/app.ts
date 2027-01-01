@@ -804,8 +804,8 @@ export class App {
     this.clearSelection();
     const idle = this.state.units.filter((u) => u.side === this.state.side && canMove(this.state, u) && !u.moved).length;
     const close = () => { this.menu = null; };
-    this.menu = new Menu(['番を終えますか？', ...(idle > 0 ? [`まだ動いていない部隊: ${idle}`] : [])], [
-      { label: '番を終える', run: () => this.endPhase() },
+    this.menu = new Menu(['ターンを終了しますか？', ...(idle > 0 ? [`まだ動いていない部隊: ${idle}`] : [])], [
+      { label: 'ターン終了', run: () => this.endPhase() },
       { label: '続ける', run: close },
     ], close);
   }
@@ -815,7 +815,7 @@ export class App {
     const close = () => { this.menu = null; };
     const { stage } = this;
     const items: MenuItem[] = [
-      { label: '番を終える', run: () => this.confirmEndPhase() },
+      { label: 'ターン終了', run: () => this.confirmEndPhase() },
       { label: '次の部隊へ', run: () => { close(); this.nextUnit(); } },
       ...(stage ? [{ label: '作戦', run: () => this.openPlan(stage) }] : []),
       { label: '遊び方', run: () => this.openHelp() },
