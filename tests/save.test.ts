@@ -3,7 +3,9 @@ import { nextActions } from '../src/core/ai';
 import { apply } from '../src/core/game';
 import { createGame } from '../src/core/state';
 import { MAPS } from '../src/data/maps';
+import { STAGES } from '../src/data/stages';
 import { decodeBattle } from '../src/save/battle';
+import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress } from '../src/save/progress';
 import { Slot, type Cloud } from '../src/save/slot';
 
 describe('戦いの保存', () => {
@@ -32,7 +34,28 @@ describe('戦いの保存', () => {
     ]) expect(decodeBattle(bad)).toBeNull();
   });
   it('マップの id は重ならない', () => {
-    expect(new Set(MAPS.map((m) => m.id)).size).toBe(MAPS.length);
+    const ids = [...MAPS, ...STAGES.map((x) => x.map)].map((m) => m.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('物語の進み具合', () => {
+  const ids = ['a', 'b', 'c'];
+  it('勝っていない最初の面が次の面になる', () => {
+    expect(nextStage(NO_PROGRESS, ids)).toBe(0);
+    expect(nextStage({ cleared: { a: 3 } }, ids)).toBe(1);
+    expect(nextStage({ cleared: { a: 3, b: 4, c: 5 } }, ids)).toBe(3);
+  });
+  it('両方の端末で勝った面が残り、早いほうのターン数になる', () => {
+    const a = { cleared: { a: 9, b: 4 } };
+    const b = { cleared: { a: 5, c: 7 } };
+    expect(mergeProgress(a, b)).toEqual({ cleared: { a: 5, b: 4, c: 7 } });
+    expect(sameProgress(mergeProgress(a, b), mergeProgress(b, a))).toBe(true);
+    expect(sameProgress(a, b)).toBe(false);
+  });
+  it('壊れた値は読まない', () => {
+    expect(decodeProgress({ cleared: { a: 9 } })).toEqual({ cleared: { a: 9 } });
+    for (const bad of [null, 3, {}, { cleared: [] }, { cleared: { a: 0 } }, { cleared: { a: 'x' } }]) expect(decodeProgress(bad)).toBeNull();
   });
 });
 

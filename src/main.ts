@@ -85,7 +85,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 for (const type of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(type, () => app.sound.unlock(), { capture: true, passive: true });
 document.addEventListener('visibilitychange', () => {
   app.sound.setVisible(!document.hidden);
-  if (document.hidden) app.saved.flush();
+  if (document.hidden) app.flush();
 });
 
 const KEYS: Record<string, Button> = {

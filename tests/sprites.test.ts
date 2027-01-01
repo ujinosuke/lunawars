@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import font from '../src/assets/font.json';
 import { MAPS } from '../src/data/maps';
+import { CAST, STAGES } from '../src/data/stages';
 import { TERRAIN } from '../src/data/terrain';
 import { SIDE_NAMES, UNITS, type UnitTypeId } from '../src/data/units';
 import { drawIcon, drawUnit } from '../src/ui/art';
@@ -24,6 +25,17 @@ describe('画面の素材', () => {
     const all = [...MAPS.map((m) => m.name), ...SIDE_NAMES, ...Object.values(TERRAIN).map((t) => t.name),
       ...Object.values(UNITS).flatMap((u) => [u.kind, u.name])].join('');
     for (const ch of all) expect(font.chars).toContain(ch);
+  });
+  it('物語の文字がすべてフォントにあり、窓に収まる', () => {
+    for (const { map, before, after, plan } of STAGES) {
+      for (const ch of [map.name, ...plan].join('')) expect(font.chars).toContain(ch);
+      for (const line of plan) expect(textWidth(line), line).toBeLessThanOrEqual(236);
+      for (const { who, lines } of [...before, ...after]) {
+        expect(lines.length).toBeLessThanOrEqual(3);
+        for (const ch of (who ? CAST[who].name + CAST[who].role : '') + lines.join('')) expect(font.chars).toContain(ch);
+        for (const line of lines) expect(textWidth(line), line).toBeLessThanOrEqual(who ? 184 : 236);
+      }
+    }
   });
   it('★8のときだけ max が付く', () => {
     expect([0, 7, 8].map(expText)).toEqual(['', '★7', `★8${MAX_MARK}`]);
