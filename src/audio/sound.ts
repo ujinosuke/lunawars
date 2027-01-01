@@ -19,7 +19,9 @@ export class Sound {
   private master: GainNode | null = null;
   private readonly effects = new Map<Sfx, AudioBuffer>();
   private readonly lastPlayed = new Map<Sfx, number>();
-  private readonly songs = new Map<SongName, AudioBuffer>();
+  /** 作り終えた曲。初めて流すときに buffers へ移す。 */
+  private readonly songs = new Map<SongName, readonly Float32Array[]>();
+  private readonly buffers = new Map<SongName, AudioBuffer>();
   private rendering: { name: SongName; steps: ReturnType<typeof renderSong> } | null = null;
   private wanted: SongName | null = null;
   private current: { name: SongName; track: Track } | null = null;
@@ -31,6 +33,7 @@ export class Sound {
       const saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? '{}');
       for (const key of ['bgm', 'sfx'] as const) if (typeof saved[key] === 'boolean') this.settings[key] = saved[key];
     } catch { /* 保存が使えなければ、いつも入りで始める */ }
+    this.pump();
   }
 
   toggle(key: 'bgm' | 'sfx'): void {
@@ -59,7 +62,6 @@ export class Sound {
     this.master.connect(squash).connect(ctx.destination);
     this.ctx = ctx;
     this.refresh();
-    this.pump();
   }
 
   /** 画面が隠れたら止め、戻ったら続ける。 */
@@ -108,8 +110,8 @@ export class Sound {
       this.stop(this.current.track);
       this.current = null;
     }
-    if (name && !this.current && this.songs.has(name)) this.current = { name, track: this.start(name) };
-    const fight = this.inBattle && this.settings.bgm && this.songs.has('battle');
+    if (name && !this.current && this.ready(name)) this.current = { name, track: this.start(name) };
+    const fight = this.inBattle && this.settings.bgm && this.ready('battle');
     if (fight && !this.battle) this.battle = this.start('battle');
     if (!fight && this.battle) {
       this.stop(this.battle);
@@ -118,10 +120,26 @@ export class Sound {
     this.current?.track.gain.gain.setTargetAtTime(this.battle ? 0 : 1, ctx.currentTime, this.battle ? 0.04 : 0.2);
   }
 
+  private ready(name: SongName): boolean {
+    return this.songs.has(name) || this.buffers.has(name);
+  }
+
+  private bufferOf(name: SongName): AudioBuffer {
+    let buffer = this.buffers.get(name);
+    if (!buffer) {
+      const data = this.songs.get(name)!;
+      buffer = this.ctx!.createBuffer(data.length, data[0].length, RATE);
+      data.forEach((side, i) => buffer!.getChannelData(i).set(side));
+      this.buffers.set(name, buffer);
+      this.songs.delete(name);
+    }
+    return buffer;
+  }
+
   private start(name: SongName): Track {
     const ctx = this.ctx!;
     const source = ctx.createBufferSource();
-    source.buffer = this.songs.get(name)!;
+    source.buffer = this.bufferOf(name);
     source.loop = SONGS[name].loop;
     source.loopStart = introOf(SONGS[name]);
     source.loopEnd = source.buffer.duration;
@@ -138,11 +156,14 @@ export class Sound {
     source.stop(now + 0.5);
   }
 
-  /** 曲を少しずつ作る。いま流したい曲を先にし、画面が止まらないよう短く区切る。 */
+  /**
+   * 曲を少しずつ作る。いま流したい曲を先にし、画面が止まらないよう短く区切る。
+   * 最初の操作と同時に鳴らせるよう、待っている間から、先頭のタイトル曲から順に作る。
+   */
   private pump(): void {
     const names = Object.keys(SONGS) as SongName[];
     if (!this.rendering) {
-      const name = [this.wanted, ...names].find((n) => n && !this.songs.has(n));
+      const name = [this.wanted, ...names].find((n) => n && !this.ready(n));
       if (!name) return;
       this.rendering = { name, steps: renderSong(SONGS[name]) };
     }
@@ -150,9 +171,7 @@ export class Sound {
     while (this.rendering && performance.now() < until) {
       const r = this.rendering.steps.next();
       if (!r.done) continue;
-      const buffer = this.ctx!.createBuffer(2, r.value[0].length, RATE);
-      r.value.forEach((data, i) => buffer.getChannelData(i).set(data));
-      this.songs.set(this.rendering.name, buffer);
+      this.songs.set(this.rendering.name, r.value);
       this.rendering = null;
       this.refresh();
     }
