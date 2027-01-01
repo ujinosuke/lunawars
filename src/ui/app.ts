@@ -658,7 +658,7 @@ export class App {
   private openStageMenu(): void {
     const close = () => this.openModeMenu();
     const { nextUp } = this;
-    this.menu = this.stageMenu = new Menu(['面を選ぶ', ...(nextUp >= STAGES.length ? ['第5面からは準備中です'] : [])], STAGES.map(({ map }, i) => {
+    this.menu = this.stageMenu = new Menu(['面を選ぶ', ...(nextUp >= STAGES.length ? [`第${STAGES.length + 1}面からは準備中です`] : [])], STAGES.map(({ map }, i) => {
       const best = this.progress.cleared[map.id];
       const open = i <= nextUp || best !== undefined;
       return {
@@ -699,7 +699,7 @@ export class App {
       this.scene = 'title';
       const close = () => { this.menu = null; };
       const next = STAGES[i + 1];
-      const ask = () => { this.menu = new Menu(next ? [`第${i + 1}面 クリア！`] : ['ここまで遊んでくれてありがとう！', '第5面からは準備中です'], [
+      const ask = () => { this.menu = new Menu(next ? [`第${i + 1}面 クリア！`] : ['ここまで遊んでくれてありがとう！', `第${STAGES.length + 1}面からは準備中です`], [
         ...(next ? [{ label: '次の面へ', detail: next.map.name, run: () => this.confirmStart(() => this.playStage(i + 1), ask) }] : []),
         { label: 'タイトルへ', run: close },
       ], close, { x: 40, y: 112 }); };
@@ -861,6 +861,7 @@ export class App {
     const { stage } = this;
     const onward = () => {
       if (!this.newer) this.saved.save(null);
+      this.recordWin(stage!.map.id, this.state.turn); // 別の端末で勝った戦いを、ここで見届けたとき
       this.finishStage(stage!);
     };
     this.menu = new Menu(

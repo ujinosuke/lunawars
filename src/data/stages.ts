@@ -6,6 +6,7 @@ import type { Side, UnitTypeId } from './units';
 export const CAST = {
   minato: { name: 'ミナト', role: '通信係' },
   gen: { name: 'ゲン', role: '整備長' },
+  sena: { name: 'セナ', role: '輸送機乗り' },
   law: { name: 'ロウ', role: 'テラ社 占領司令' },
 } as const;
 export type CastId = keyof typeof CAST;
@@ -160,6 +161,170 @@ const SLEEPING_YARD: MapDef = {
   ],
 };
 
+const ICE_PIT: MapDef = {
+  id: 'stage05',
+  name: '氷の採掘場',
+  rows: [
+    '..M.wMM.MM.wwwhM..M.w.',
+    '.w.M..hww...hF==.....w',
+    '...ww.....w==..h==...M',
+    'h..www...==..h...w==..',
+    '.......==.Mw..w....hB.',
+    'M.h.hF=..wMww..w...==M',
+    'M..==...MMMM...h.==w.h',
+    'M.h=....Mww.w..h=.hhh.',
+    'Mw=w......Mwh===Fh.h..',
+    'hA====.h...==...h....w',
+    'hhh..w==.==hh.......ww',
+    'M.......Fwh..hwwwMM..M',
+    'M.........w..h....Mhh.',
+    'MhMMwhMw......MhM.w.MM',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 3, 8], ['infantry', 3, 10], ['heavyInfantry', 2, 9], ['bike', 2, 8], ['tank', 4, 8],
+      ['tank', 4, 10], ['tank', 5, 8], ['heavy', 3, 9], ['buggy', 5, 9], ['buggy', 4, 7],
+      ['antiAir', 2, 10],
+    ]),
+    ...army(1, [
+      ['infantry', 18, 3], ['infantry', 18, 6], ['heavyInfantry', 19, 4], ['tank', 17, 4], ['tank', 17, 5],
+      ['tank', 18, 5], ['assault', 19, 5], ['buggy', 17, 6], ['artillery', 18, 7], ['antiAir', 19, 3],
+      ['heavy', 18, 4], ['artillery', 20, 5],
+    ]),
+  ],
+  stock: [
+    { c: 5, r: 5, units: ['lightTank', 'samCar'] },
+    { c: 8, r: 11, units: ['heavy', 'antiAir'] },
+    { c: 13, r: 1, units: ['fighter', 'armored'] },
+    { c: 16, r: 8, units: ['fortress'] },
+  ],
+};
+
+const MIRROR_PLAIN: MapDef = {
+  id: 'stage06',
+  name: '鏡の平原',
+  rows: [
+    '.M........M.M....MM.w....w',
+    '..h.hw.h...........h.hw..M',
+    '.....w.=Fw..hM...h.h.hh...',
+    '...h.==.==...M........h..M',
+    'h..==..h..==..h...........',
+    'w.=.h....==v==.h.....=..h.',
+    'Mh=hh=w==..v..==..h==.==..',
+    'MA===.=h....v..h=F=.hh.hBM',
+    '.=.....h..h.vv.==....h.w.w',
+    'hh==.........v=..........w',
+    'M...==w......==.h..h..h..M',
+    '....w.==...==...h..h......',
+    'M.....h.=F=w.hh.h.....h...',
+    '......h..w.hw.w.h........M',
+    'M.MwM..w.M.MM...h...ww.M.w',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 4, 6], ['infantry', 4, 8], ['truck', 3, 5, 'infantry'], ['truck', 3, 9, 'heavyInfantry'], ['tank', 5, 6],
+      ['tank', 5, 8], ['tank', 5, 7], ['heavy', 4, 7], ['artillery', 3, 7], ['antiAir', 3, 8],
+      ['antiAir', 3, 6], ['buggy', 5, 5], ['interceptor', 1, 5], ['interceptor', 1, 9], ['attacker', 0, 8],
+    ]),
+    ...army(1, [
+      ['infantry', 21, 6], ['infantry', 21, 8], ['truck', 22, 9, 'heavyInfantry'], ['tank', 20, 5], ['tank', 20, 9],
+      ['tank', 20, 7], ['armored', 21, 7], ['lightTank', 20, 6], ['samCar', 22, 8], ['antiAir', 22, 6],
+      ['artillery', 22, 7], ['buggy', 20, 8], ['fighter', 24, 5], ['attacker', 24, 9], ['mine', 23, 6],
+      ['mine', 23, 5], ['heavy', 21, 9],
+    ]),
+  ],
+  stock: [
+    { c: 8, r: 2, units: ['attacker', 'heavy', 'antiAir'] },
+    { c: 9, r: 12, units: ['fastTank', 'rocketBuggy'] },
+    { c: 17, r: 7, units: ['longArtillery', 'samCar', 'fortress'] },
+  ],
+};
+
+const SEALED_VEIN: MapDef = {
+  id: 'stage07',
+  name: '閉ざされた鉱脈',
+  rows: [
+    'w..MwwMMwMMwMMwMMMMMMMMw',
+    'M.h.w.MMM..wwh...w.w.hwM',
+    'ww......M.MMwMww.h.w..wM',
+    'Mh.ww...wFMwMMww...w.BhM',
+    'M......===hMM.whw=h==.ww',
+    'Mhww.==w..==ww.==M=bw..w',
+    'Mww.h=wM.wwv===M.MMM=.ww',
+    'M...h=wMww..v.w.MwMM=..M',
+    'Mw.w=MMMww..vv.MMMMw=hhw',
+    'w.hwa=..Mw.M.M.wwwM==w.M',
+    'M.h==.==w..MMMMh.==w.whw',
+    'MhA....w==MMMww==..hhh.M',
+    'M...w.h.w=M=M=F.w.w....w',
+    'Mhh.hw.hh.=.=.wh.MM..wwM',
+    'MwwMwMMMMMMMMMMwMMMMwMww',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 4, 8], ['infantry', 5, 10], ['bike', 3, 10], ['tank', 5, 9], ['tank', 6, 10],
+      ['tank', 5, 7], ['heavy', 6, 9], ['artillery', 4, 10], ['antiAir', 2, 9], ['truck', 2, 8],
+      ['truck', 4, 11],
+    ]),
+    ...army(1, [
+      ['infantry', 18, 4], ['heavyInfantry', 18, 5], ['heavyInfantry', 17, 4], ['tank', 16, 5], ['tank', 15, 4],
+      ['tank', 16, 6], ['tank', 20, 6], ['lightTank', 15, 5], ['assault', 19, 4], ['heavy', 15, 7],
+      ['longArtillery', 20, 4], ['rocketBuggy', 18, 3], ['artillery', 20, 7], ['attacker', 21, 1], ['armored', 14, 6],
+      ['tank', 17, 3], ['tank', 18, 10],
+    ]),
+  ],
+  stock: [
+    { c: 4, r: 9, units: ['fortress', 'mine', 'mine', 'cannon'] },
+    { c: 19, r: 5, units: ['infantry', 'samCar', 'buggy'] },
+    { c: 9, r: 3, units: ['attacker', 'fastTank'] },
+    { c: 14, r: 12, units: ['armored', 'antiAir'] },
+  ],
+};
+
+const SPACEPORT: MapDef = {
+  id: 'stage08',
+  name: '宇宙港ルナリア',
+  rows: [
+    '.wwMMw..M.vvww.h.Mw..Mwwww..M.',
+    'h........w.vhwMww.hhw...hh...M',
+    'w..w..h.MM.v..M......w.w.....M',
+    'w........wwvh=.=h===.h.....h..',
+    '....h......#=w=h=w..====....wM',
+    'M....hh..==v..=.hw.h....b=....',
+    'M.w....==.wvwh=...w=h=..h=wh.M',
+    '.wh..==...v...=h.==v=.==h===.M',
+    '.A.==.==..v.h==F=.vhhh.w===.B.',
+    '.h=.....==v==..=..v..====.....',
+    'h.==hhw=w==.w..=..v==........w',
+    '...h=a=.=.==w..=.=#h..w.....hh',
+    'M..h........==w==.vw.ww.....hM',
+    '..h.....h..h..=...vvMhh.h.....',
+    '........w.h...M....vMw..w..h..',
+    'Mw...hhw......MM..wvw..hh..h.M',
+    'wwh.MM...w.Mh.M..h.v....M.MMh.',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 5, 7], ['infantry', 6, 9], ['bike', 4, 8], ['airlifter', 2, 7, 'heavyInfantry'], ['tank', 7, 7],
+      ['tank', 7, 8], ['tank', 5, 9], ['tank', 6, 6], ['heavy', 6, 8], ['artillery', 5, 8],
+      ['antiAir', 4, 9], ['antiAir', 5, 6], ['samCar', 4, 7], ['rocketBuggy', 7, 10], ['interceptor', 2, 10],
+      ['attacker', 1, 6],
+    ]),
+    ...army(1, [
+      ['infantry', 24, 8], ['infantry', 23, 10], ['airlifter', 27, 9, 'heavyInfantry'], ['tank', 22, 7], ['tank', 22, 8],
+      ['tank', 23, 9], ['tank', 21, 8], ['assault', 22, 6], ['assault', 22, 9], ['lightTank', 22, 10],
+      ['heavy', 23, 7], ['artillery', 24, 7], ['longArtillery', 24, 9], ['antiAir', 25, 8], ['samCar', 25, 7],
+      ['buggy', 23, 6], ['fighter', 27, 6], ['fighter', 27, 10], ['mine', 27, 8], ['mine', 27, 7],
+      ['armored', 21, 9], ['bike', 24, 10],
+    ]),
+  ],
+  stock: [
+    { c: 5, r: 11, units: ['interceptor', 'airlifter', 'heavy', 'cannon', 'infantry'] },
+    { c: 24, r: 5, units: ['tank', 'attacker', 'cannon', 'infantry'] },
+    { c: 15, r: 8, units: ['armored', 'buggy', 'samCar', 'fastTank', 'airlifter'] },
+  ],
+};
+
 export const STAGES: readonly Stage[] = [
   {
     map: MINE_GATE,
@@ -215,5 +380,61 @@ export const STAGES: readonly Stage[] = [
       { place: 'plain', show: [['infantry', 0]], lines: ['作業員たちは、自分たちを', '「月面解放軍」と呼びはじめた。', '街までは、まだ遠い。'] },
     ],
     plan: ['中立の工場は、先に歩兵を入れた側のもの', '中央の工場に、要塞戦車が眠っている', '敵の攻撃機には、対空戦車と制空機で備える'],
+  },
+  {
+    map: ICE_PIT,
+    before: [
+      { place: 'mountain', who: 'minato', lines: ['列車は南極の氷の採掘場へ着きました。', '月の水は、ほとんどがここの氷です。', 'テラ社も、ここを狙っています。'] },
+      { place: 'factory', who: 'gen', show: [['lightTank', 0], ['heavy', 0]], lines: ['岩山のまわりに工場が4つある。', '西と南の2つは、こっちが近い。', '歩兵を手分けして走らせるんだ。'] },
+      { place: 'plain', who: 'minato', show: [['fighter', 1], ['fortress', 1]], lines: ['北には戦闘機、東には要塞戦車が', '眠っています。先に取られたときの', '備えも、忘れないでください。'] },
+    ],
+    after: [
+      { place: 'mountain', who: 'gen', show: [['buggy', 0], ['infantry', 0]], lines: ['水があれば、人は粘れる。', '……冷たくて、うまいな。'] },
+      { place: 'camp', who: 'law', lines: ['水を取られたか。', 'だが、空はまだ私のものだ。', '鏡の平原で、まとめて焼き払え。'] },
+    ],
+    plan: ['工場は4つ。近い西と南から、手分けして取る', '北の工場に戦闘機、東の工場に要塞戦車', '対空の部隊は南の工場と西の工場にもいる'],
+  },
+  {
+    map: MIRROR_PLAIN,
+    before: [
+      { place: 'plain', who: 'minato', lines: ['鏡の平原です。街に電気を送る、', '太陽の鏡が並んでいた場所です。', '身を隠せる所は、ほとんどありません。'] },
+      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0], ['interceptor', 0]], lines: ['空のことなら任せて。セナだ。', '荷運びの機体に銃を付けてきた。', 'もう、ただの運び屋じゃないよ。'] },
+      { place: 'plain', who: 'sena', show: [['fighter', 1]], lines: ['敵の戦闘機には、ツバメ2機を当てて。', 'クマバチは空中戦が苦手だ。', '戦闘機が落ちるまで下げておいて。'] },
+      { place: 'factory', who: 'gen', show: [['truck', 0], ['truck', 0]], lines: ['歩兵はダンプに積んで運べ。', '工場の手前で降ろせば、', '次の番には中へ入れる。'] },
+    ],
+    after: [
+      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0]], lines: ['見た？ 空が、静かになった。', '月の空は、もともとこうなんだ。'] },
+      { place: 'camp', who: 'law', lines: ['……地球からの本隊は、まだか。', '時間を稼げ。やつらを鉱脈に誘い込み、', '入口を閉じてしまえ。'] },
+    ],
+    plan: ['輸送車で歩兵を運ぶ。降ろせるのは次の番から', '制空機2機で挟み、先に敵の戦闘機を落とす', '敵の司令塔は地雷に守られている'],
+  },
+  {
+    map: SEALED_VEIN,
+    before: [
+      { place: 'mountain', who: 'minato', lines: ['入口が崩されました！', '後ろには戻れません。', '敵は、山の向こうから来ます。'] },
+      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['あわてるな。ここは鉱山だぞ。', '工場に、操車場から運んだ', 'マザーロードを入れてある。'] },
+      { place: 'mountain', who: 'gen', show: [['mine', 0], ['cannon', 0], ['mine', 0]], lines: ['地雷のフハツと、固定砲のハシラもだ。', '一度置いたら動かせんから、', 'ダンプで運んで、場所を選んで置け。'] },
+      { place: 'mountain', who: 'minato', lines: ['道は北と南の2本です。', '狭い所で食い止めてから、', '押し返しましょう。'] },
+    ],
+    after: [
+      { place: 'mountain', who: 'minato', show: [['fortress', 0], ['tank', 0]], lines: ['抜けました！ 班長、見てください。', 'ルナリアの灯です。', '街が、すぐそこに見えます。'] },
+      { place: 'camp', who: 'law', lines: ['もういい。私が出る。', '宇宙港を固めろ。あそこさえ残れば、', '地球の本隊が降りられる。'] },
+    ],
+    plan: ['工場の要塞戦車は、早めに外へ出す', '地雷と固定砲は輸送車で運び、狭い道に置く', '守りで敵を減らしてから、北か南へ押し出す'],
+  },
+  {
+    map: SPACEPORT,
+    before: [
+      { place: 'plain', who: 'minato', lines: ['ルナリアの宇宙港です。', 'ここを取り返せば、地球の本隊は', '街のそばに降りられなくなります。'] },
+      { place: 'bridge', who: 'sena', show: [['airlifter', 0], ['heavy', 0]], lines: ['谷を越えるなら、クジラに乗せな。', '戦車でも歩兵でも、ひと飛びさ。', '守りは薄いから、前に出しすぎないで。'] },
+      { place: 'factory', who: 'gen', show: [['samCar', 0], ['antiAir', 0]], lines: ['真ん中の工場には5部隊いる。', 'ここを取ったほうが勝つ。', 'ホシヨミで、空もにらんでおけ。'] },
+      { place: 'camp', who: 'law', show: [['fighter', 1], ['assault', 1], ['fighter', 1]], lines: ['よく来たな、班長とやら。', '君たちの街は、我が社の資産だ。', '返してほしければ、力で示せ。'] },
+    ],
+    after: [
+      { place: 'camp', who: 'minato', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['宇宙港、取り返しました！', '街の人たちが、手を振っています。', '……ただいま、ルナリア。'] },
+      { place: 'camp', who: 'law', lines: ['見事だ。だが、遅かったな。', '空を見ろ。本隊の船は、もう', '月の裏側に降りている。'] },
+      { place: 'plain', lines: ['街に灯が戻った夜、', '月の裏側に、いくつもの光が落ちた。', '戦いは、まだ終わらない。'] },
+    ],
+    plan: ['中央の工場に5部隊。先に取ると有利', '輸送機なら、重い戦車も谷を越えて運べる', '敵の戦闘機は2機。対空の部隊を離さない'],
   },
 ];
