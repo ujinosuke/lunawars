@@ -27,11 +27,12 @@ export class Menu {
     readonly lines: readonly string[],
     readonly items: readonly MenuItem[],
     readonly onCancel: (() => void) | null,
-    at?: { x: number; y: number },
+    place?: { x: number; y: number } | ((w: number, h: number) => { x: number; y: number }),
   ) {
     this.w = Math.max(...lines.map(textWidth), ...items.map((i) => textWidth(i.label) + 10 + (i.icon ? 24 : 0) + (i.detail ? textWidth(i.detail) + 8 : 0))) + 16;
     this.row = items.some((i) => i.icon) ? 18 : LINE;
     this.h = lines.length * LINE + Math.min(VISIBLE, items.length) * this.row + 10 + (lines.length > 0 ? 3 : 0) + (items.length > VISIBLE ? 9 : 0);
+    const at = typeof place === 'function' ? place(this.w, this.h) : place;
     const clamp = (v: number, max: number) => Math.round(Math.max(2, Math.min(max - 2, v)));
     this.x = clamp(at?.x ?? (SCREEN_W - this.w) / 2, SCREEN_W - this.w);
     this.y = clamp(at?.y ?? (SCREEN_H - this.h) / 2, SCREEN_H - this.h);
@@ -44,6 +45,10 @@ export class Menu {
   itemAt(x: number, y: number): number {
     if (x < this.x || x >= this.x + this.w) return -1;
     return this.items.findIndex((_, i) => this.shown(i) && y >= this.itemY(i) && y < this.itemY(i) + this.row);
+  }
+
+  contains(x: number, y: number): boolean {
+    return x >= this.x && x < this.x + this.w && y >= this.y && y < this.y + this.h;
   }
 
   private shown(i: number): boolean {
