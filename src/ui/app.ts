@@ -603,7 +603,7 @@ export class App {
     const pages = [
       ['勝利条件と戦い方',
         '敵の司令塔を歩兵で占領するか、',
-        '敵を全滅させれば勝ち（地雷は数えない）',
+        '敵の攻撃できる部隊をなくせば勝ち',
         '敵の隣（ZOC）に入ると必ず止まる',
         '両側から挟むと包囲。敵の攻防が半減',
         '目標の隣に味方がいると攻撃支援',
@@ -645,7 +645,7 @@ export class App {
     this.clearSelection();
     const lost = this.ai !== null && winner === this.ai;
     this.sound.bgm(lost || winner === null ? 'lose' : 'win');
-    const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '部隊が全滅した' : '敵部隊を全滅させた', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
+    const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '攻撃できる部隊がなくなった' : '敵の攻撃できる部隊をなくした', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
     const back = () => { this.menu = null; this.scene = 'title'; this.sound.bgm('title'); };
     this.menu = new Menu(
       [winner === null ? '引き分け' : lost ? '敗北' : this.ai === null ? `${SIDE_NAMES[winner]}の勝利！` : '勝利！', winner === null && reason === 'annihilation' ? '両軍とも全滅した' : why, `第${this.state.turn}ターン`],

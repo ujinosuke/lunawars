@@ -444,6 +444,13 @@ describe('経験値', () => {
 });
 
 describe('全滅の判定', () => {
+  it('攻撃力のない輸送機と地雷だけが残ったら全滅。輸送機の積荷が戦えるなら続く', () => {
+    const s = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'airlifter', 8, 0], [1, 'mine', 8, 2], [1, 'tank', 8, 4]]);
+    const attack = { type: 'attack', unit: 0, target: 1 } as const;
+    const gone = { ...s, units: s.units.filter((u) => u.type !== 'tank') };
+    expect(act(gone, attack).result).toEqual({ winner: 0, reason: 'annihilation' });
+    expect(act(edit(gone, 2, { cargo: getUnit(s, 4) }), attack).result).toBeNull();
+  });
   it('地雷だけが残っても全滅。積荷と自軍工場の部隊は戦力に数える', () => {
     const s = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'mine', 8, 0]]);
     const attack = { type: 'attack', unit: 0, target: 1 } as const;
