@@ -55,6 +55,12 @@ export class Menu {
     this.top = Math.max(this.index - VISIBLE + 1, Math.min(this.top, this.index));
   }
 
+  /** i を選び、見える位置まで送る。 */
+  select(i: number): void {
+    this.index = i;
+    this.move(0);
+  }
+
   /** 見えている範囲を送る。 */
   scroll(delta: number): void {
     this.top = Math.max(0, Math.min(Math.max(0, this.items.length - VISIBLE), this.top + delta));

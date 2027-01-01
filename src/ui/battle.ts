@@ -70,7 +70,7 @@ export class BattleScene {
   private readonly teams: readonly [Team, Team];
   private readonly plan: BattlePlan;
 
-  constructor(s: GameState, attacker: Unit, defender: Unit, private readonly m: Matchup, left: readonly [number, number]) {
+  constructor(s: GameState, attacker: Unit, defender: Unit, private readonly m: Matchup, left: readonly [number, number], farSide = false) {
     const fires: [boolean, boolean] = [m.attacker.attack > 0, m.defender.attack > 0];
     this.plan = planBattle([attacker.count, defender.count], left, fires, m.indirect, attacker.id * 31 + defender.id + s.turn * 7);
     const gain = expGain(defender, left);
@@ -84,7 +84,7 @@ export class BattleScene {
         air: defOf(unit).moveClass === 'air', fires: fires[i],
         base: [fires[i] ? weaponAgainst(unit, foe)?.power ?? 0 : 0, defOf(unit).defense],
         kind: shotKind(unit, foeInAir, m.indirect),
-        ground: backdrop(t, VIEW.w + SCROLL, VIEW.h, VIEW.w / 2 + (unit.side === 0 ? SCROLL : 0), unit.side, owner),
+        ground: backdrop(t, VIEW.w + SCROLL, VIEW.h, VIEW.w / 2 + (unit.side === 0 ? SCROLL : 0), unit.side, owner, farSide),
         deaths: this.plan.deaths[i],
         expAfter: left[i] === 0 ? null : Math.min(MAX_EXP, unit.exp + gain[i]),
       };
