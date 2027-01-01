@@ -6,9 +6,6 @@ import type { Side, UnitTypeId } from './units';
 export const CAST = {
   minato: { name: 'ミナト', role: '通信係' },
   gen: { name: 'ゲン', role: '整備長' },
-  sena: { name: 'セナ', role: '輸送機乗り' },
-  law: { name: 'ロウ', role: 'テラ社 占領司令' },
-  vega: { name: 'ヴェガ', role: 'テラ社 本隊司令' },
 } as const;
 export type CastId = keyof typeof CAST;
 
@@ -783,12 +780,8 @@ export const STAGES: readonly Stage[] = [
     spot: [126, 58],
     after: [
       { place: 'camp', who: 'minato', show: [['infantry', 0], ['infantry', 0], ['infantry', 0]], lines: ['砲台、止まりました！', '街は無事です。……無事です！', '班長、勝ちました！'] },
-      { place: 'camp', who: 'vega', lines: ['……なぜだ。数でも装備でも、', '我々が上だった。お前たちは、', 'ただの作業員ではないか。'] },
-      { place: 'camp', who: 'law', lines: ['だから負けたのだ、ヴェガ。', '彼らは、自分の家を守っていた。', '……撤退命令は、私が出そう。'] },
-      { place: 'plain', who: 'sena', show: [['airlifter', 0]], lines: ['約束だ、全員乗りな！', 'ほら、窓の外。', '地球って、あんなに小さいんだね。'] },
       { place: 'factory', who: 'gen', show: [['tank', 0], ['tank', 0]], lines: ['カブトから砲を降ろしたよ。', 'もう撃つ相手はいないからな。', 'あしたからは、また掘る仕事だ。'] },
-      { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['翌年、ルナリアは自分たちの', '議会を開いた。最初の議題は、', '操車場の名前だったという。'] },
-      { place: 'plain', lines: ['月は、だれのものか。', 'その問いに、街の子どもは', 'こう答える。「ここに住む、みんなの」'] },
+      { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['テラ社の軍は、地球へ帰っていった。', '採掘都市ルナリアに、', 'いつもの灯が戻った。'] },
     ],
     plan: ['固定砲は3門。輸送機や山ぎわから隣へ入る', '中央の工場に、要塞戦車と戦闘機', '敵の工場からも増援が来る。長引かせない'],
   },

@@ -740,7 +740,7 @@ export class App {
   }
 
   private tell(stage: Stage, pages: readonly StoryPage[], done: () => void): void {
-    this.show(new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, done, stage.farSide));
+    this.show(new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, done));
   }
 
   /** 勝ったあとの物語があれば見せ、次の面へ進むかを尋ねる。 */
