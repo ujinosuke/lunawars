@@ -13,7 +13,7 @@ type U = [Side, UnitTypeId, number, number, number?];
 function setup(units: U[], tiles: Record<string, string> = {}, stock: MapDef['stock'] = []): GameState {
   const rows = Array.from({ length: 9 }, (_, r) =>
     Array.from({ length: 9 }, (_, c) => tiles[`${c},${r}`] ?? (c + r === 0 ? 'A' : c + r === 16 ? 'B' : '=')).join(''));
-  const map: MapDef = { name: 'test', rows, units: units.map(([side, type, c, r]) => ({ side, type, c, r })), stock };
+  const map: MapDef = { id: 'test', name: 'test', rows, units: units.map(([side, type, c, r]) => ({ side, type, c, r })), stock };
   const s = createGame(map, 1);
   return { ...s, units: s.units.map((u, i) => ({ ...u, count: units[i][4] ?? 8 })) };
 }
