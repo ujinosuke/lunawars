@@ -15,7 +15,7 @@ describe('画面の素材', () => {
   });
   it('名前の文字がすべてフォントにある', () => {
     const all = [...MAPS.map((m) => m.name), ...SIDE_NAMES, ...Object.values(TERRAIN).map((t) => t.name),
-      ...Object.values(UNITS).flatMap((u) => [u.kind, ...u.names])].join('');
+      ...Object.values(UNITS).flatMap((u) => [u.kind, u.name])].join('');
     for (const ch of all) expect(font.chars).toContain(ch);
   });
   it('ヘックスの絵は隣の列とすき間なく並ぶ', () => {

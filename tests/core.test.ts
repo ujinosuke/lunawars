@@ -253,7 +253,7 @@ describe('部隊の性能', () => {
   it('23種あり、両軍の名前は重複しない', () => {
     const defs = Object.values(UNITS);
     expect(defs).toHaveLength(23);
-    expect(new Set(defs.flatMap((d) => d.names)).size).toBe(46);
+    expect(new Set(defs.map((d) => d.name)).size).toBe(23);
   });
   it('軽車両は平地2・丘4で、荒地と山と谷に入れない', () => {
     const s = setup([[0, 'bike', 4, 4]], { '4,3': '.', '4,5': 'h', '5,4': 'w', '3,4': 'M', '5,3': 'v' });

@@ -8,13 +8,16 @@ import { MAPS, type MapDef } from '../data/maps';
 import { TERRAIN } from '../data/terrain';
 import { MAX_COUNT, SIDE_NAMES, type Side, type UnitTypeId, type Weapon } from '../data/units';
 import { BATTLE_MS, BattleScene } from './battle';
-import { css, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { css, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
 import { SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
 
 const VIEW = { y: 13, h: 174 };
 const EDGE = 10;
+/** 上の帯に置くボタン。指で押しやすいよう、見た目より上下に広く受け付ける。 */
+const BUTTONS = { back: { x: 162, w: 36 }, menu: { x: 202, w: 52 } } as const;
+const BUTTON_HIT = { top: -24, bottom: 17 };
 const STEP_MS = 70;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
@@ -77,8 +80,9 @@ export class App {
 
   // ---- 入力 ----
 
-  pointerMove(x: number, y: number): void {
-    this.pointer = { x, y };
+  /** touch なら、指を離したあとも端のスクロールが続かないように、位置を覚えない。 */
+  pointerMove(x: number, y: number, touch = false): void {
+    this.pointer = touch ? null : { x, y };
     if (this.menu) {
       const i = this.menu.itemAt(x, y);
       if (i >= 0) this.menu.index = i;
@@ -92,15 +96,21 @@ export class App {
     this.pointer = null;
   }
 
-  click(x: number, y: number): void {
+  click(x: number, y: number, touch = false): void {
     if (this.skipAnim()) return;
-    this.pointerMove(x, y);
+    this.pointerMove(x, y, touch);
     if (this.menu) {
       if (this.menu.itemAt(x, y) >= 0) this.menu.items[this.menu.index].run();
+      else this.menu.scroll(this.menu.arrowAt(x, y));
       return;
     }
     if (this.aiTurn) return;
     if (this.scene === 'title') return this.openModeMenu();
+    if (y >= BUTTON_HIT.top && y < BUTTON_HIT.bottom) {
+      const on = (b: { x: number; w: number }) => x >= b.x - 2 && x < b.x + b.w + 2;
+      if (on(BUTTONS.menu)) return this.openSystemMenu();
+      if (on(BUTTONS.back) && this.canGoBack) return this.cancel();
+    }
     if (this.hexAtScreen(x, y)) this.confirm();
   }
 
@@ -133,6 +143,11 @@ export class App {
       case 'next': return this.nextUnit();
       case 'end': return this.confirmEndPhase();
     }
+  }
+
+  /** 「戻す」で取り消せるものがあるか。 */
+  private get canGoBack(): boolean {
+    return !this.aiTurn && !this.menu && Boolean(this.selection || this.inspect || this.undo);
   }
 
   cancel(): void {
@@ -176,7 +191,7 @@ export class App {
     this.inspect = null;
     const factory = factoryAt(this.state, h);
     if (factory) return this.openFactory(factory);
-    if (!here) return this.openSystemMenu();
+    if (!here) return; // 空いた場所では何も開かない。メニューはボタンか取消で開く
     if (here.side === this.state.side && this.isActive(here)) return this.choose(here);
     const fresh: Unit = { ...here, spent: 0, moved: false };
     this.inspect = { unit: here, reach: here.side === this.state.side ? new Map() : reachable(this.state, fresh), targets: [] };
@@ -311,7 +326,7 @@ export class App {
 
   private openCaptured(at: Hex, gained: readonly Unit[]): void {
     const close = () => { this.menu = null; };
-    const names = gained.map((u) => defOf(u).names[this.state.side]);
+    const names = gained.map((u) => defOf(u).name);
     const rows = Array.from({ length: Math.ceil(names.length / 3) }, (_, i) => names.slice(i * 3, i * 3 + 3).join('、'));
     this.menu = new Menu(['工場を占領した！', ...(rows.length > 0 ? ['今すぐ配置できる部隊:', ...rows] : []), '占領した歩兵は格納され、★+4'], [
       ...(gained.length > 0 ? [{ label: '工場を開く', run: () => this.openFactory(factoryAt(this.state, at)!) }] : []),
@@ -348,7 +363,7 @@ export class App {
   private openForecast(a: Unit, d: Unit): void {
     const m = matchup(this.state, a, d);
     const [aLeft, dLeft] = resolve(m, a, d, 10, 10);
-    const name = (u: Unit) => defOf(u).names[u.side] + exp(u);
+    const name = (u: Unit) => defOf(u).name + exp(u);
     const notes = [m.indirect && '間接攻撃（反撃なし）', m.surrounded && '包囲！', m.attacker.support > 0 && `攻撃支援+${m.attacker.support}`, m.defender.support > 0 && `敵の防御支援+${m.defender.support}`].filter((x): x is string => Boolean(x));
     this.clearSelection();
     this.moveCursor(d.pos);
@@ -497,6 +512,7 @@ export class App {
   }
 
   private openSystemMenu(): void {
+    this.clearSelection();
     const close = () => { this.menu = null; };
     const items: MenuItem[] = [
       { label: '番を終える', run: () => this.confirmEndPhase() },
@@ -505,7 +521,7 @@ export class App {
       { label: '降伏', run: () => this.confirmSurrender() },
       { label: '閉じる', run: close },
     ];
-    this.menu = new Menu([], items, close, this.beside(this.cursor));
+    this.menu = new Menu([], items, close, { x: SCREEN_W, y: VIEW.y + 2 });
   }
 
   private confirmSurrender(): void {
@@ -544,7 +560,9 @@ export class App {
         '部隊を選ぶ → 行き先か赤い敵を選ぶ',
         '工場を選ぶ → 部隊と配置する場所を選ぶ',
         '決定: 左クリック / Z・Enter',
-        '取消: 右クリック / X・Esc',
+        '戻す: 右クリック / X・Esc / 右上のボタン',
+        'メニュー: 右上のボタン / 右クリック',
+        '地図の移動: 指2本でスワイプ / ホイール',
         '矢印: カーソル  N: 次の部隊  E: 終了',
         '敵の番: クリックか決定で早送り'],
     ];
@@ -598,8 +616,21 @@ export class App {
     if (this.scene === 'game' && !this.menu && !this.anim) this.scrollTo(this.camera.x + dx, this.camera.y + dy);
   }
 
-  wheel(dx: number, dy: number): void {
-    if (this.menu) { if (dy !== 0) this.menu.move(Math.sign(dy)); } else this.scrollBy(Math.sign(dx) * 10, Math.sign(dy) * 10);
+  /** 1ドットに満たない動きをためておく。 */
+  private panRest = { x: 0, y: 0 };
+
+  /** ホイールや2本指の動きで、地図か長いメニューを送る。 */
+  pan(dx: number, dy: number): void {
+    const rest = this.panRest;
+    rest.x += dx;
+    rest.y += dy;
+    const unit = this.menu ? 12 : 1;
+    const x = Math.trunc(rest.x / unit);
+    const y = Math.trunc(rest.y / unit);
+    rest.x -= x * unit;
+    rest.y -= y * unit;
+    if (this.menu) this.menu.scroll(Math.sign(y));
+    else this.scrollBy(x, y);
   }
 
   /** h が画面の端に寄りすぎないように地図を動かす。 */
@@ -693,11 +724,18 @@ export class App {
     rect(ctx, '001', 0, 0, SCREEN_W, VIEW.y);
     rect(ctx, SIDE_COLORS[s.side].m, 0, VIEW.y - 1, SCREEN_W, 1);
     text(ctx, `TURN ${s.turn}`, 4, 0, '770');
-    text(ctx, SIDE_NAMES[s.side], 128, 0, SIDE_COLORS[s.side].l, 'center');
+    text(ctx, SIDE_NAMES[s.side], 80, 0, SIDE_COLORS[s.side].l, 'center');
     const count = (side: 0 | 1) => forces(s, side).length;
     const right = `${count(1)}`;
-    text(ctx, right, SCREEN_W - 4, 0, SIDE_COLORS[1].l, 'right');
-    text(ctx, `${count(0)} -`, SCREEN_W - 8 - textWidth(right), 0, SIDE_COLORS[0].l, 'right');
+    text(ctx, right, 156, 0, SIDE_COLORS[1].l, 'right');
+    text(ctx, `${count(0)} -`, 152 - textWidth(right), 0, SIDE_COLORS[0].l, 'right');
+    const button = (b: { x: number; w: number }, label: string, enabled: boolean) => {
+      rect(ctx, enabled ? '135' : '112', b.x, 0, b.w, VIEW.y - 1);
+      frame(ctx, enabled ? '357' : '223', b.x, 0, b.w, VIEW.y - 1);
+      text(ctx, label, b.x + b.w / 2, 0, enabled ? '777' : '334', 'center');
+    };
+    button(BUTTONS.back, '戻す', this.canGoBack);
+    button(BUTTONS.menu, 'メニュー', !this.aiTurn && !this.menu);
 
     const y = VIEW.y + VIEW.h;
     panel(ctx, 0, y, SCREEN_W, SCREEN_H - y);
@@ -707,7 +745,7 @@ export class App {
     const u = unitAt(s, this.cursor);
     if (u) {
       const d = defOf(u);
-      const head = `${d.kind} ${d.names[u.side]}`;
+      const head = `${d.kind} ${d.name}`;
       const num = `×${u.count}`;
       text(ctx, head, 6, y + 1, SIDE_COLORS[u.side].l);
       text(ctx, num, 10 + textWidth(head), y + 1, '777');
@@ -716,7 +754,7 @@ export class App {
       text(ctx, `対地${w(d.ground)} 対空${w(d.air)} 防${d.defense} 移${d.move}`, 6, y + 12, '777');
     }
     const c = u?.cargo;
-    if (c && !this.selection && !this.menu) text(ctx, `積荷: ${defOf(c).kind} ${defOf(c).names[u.side]} ×${c.count}${exp(c)}`, 6, y + 23, '770');
+    if (c && !this.selection && !this.menu) text(ctx, `積荷: ${defOf(c).kind} ${defOf(c).name} ×${c.count}${exp(c)}`, 6, y + 23, '770');
     else text(ctx, this.hint(u), 6, y + 23, '355');
   }
 
@@ -725,18 +763,18 @@ export class App {
     if (this.menu || this.anim) return '';
     const sel = this.selection;
     if (sel) {
-      if (factoryAt(this.state, sel.unit.pos)) return '配置する場所を選ぶ  右/X:取消';
-      if (sel.unloading) return '降ろす場所を選ぶ  右/X:取消';
-      if (sel.unit.attacked) return '残りの移動力で動けます  右/X:動かない';
-      if (sel.targets.length > 0 && sel.reach.size > 0) return '行き先か、赤い敵を選ぶ  右/X:取消';
-      return sel.targets.length > 0 ? '攻撃する敵を選ぶ  右/X:取消' : '行き先を選ぶ  右/X:取消';
+      if (factoryAt(this.state, sel.unit.pos)) return '配置する場所を選ぶ  戻す/X: 取消';
+      if (sel.unloading) return '降ろす場所を選ぶ  戻す/X: 取消';
+      if (sel.unit.attacked) return '残りの移動力で動けます  戻す/X: 動かない';
+      if (sel.targets.length > 0 && sel.reach.size > 0) return '行き先か、赤い敵を選ぶ  戻す/X: 取消';
+      return sel.targets.length > 0 ? '攻撃する敵を選ぶ  戻す/X: 取消' : '行き先を選ぶ  戻す/X: 取消';
     }
-    if (this.undo) return '右クリック/X: 移動を戻す';
+    if (this.undo) return '戻す/X: 移動を取り消す';
     const factory = factoryAt(this.state, this.cursor);
     if (factory) return factory.owner === this.state.side ? '決定で工場を開く' : '決定で中を見る  歩兵で占領できる';
     if (u && defOf(u).moveClass === 'fixed' && u.side === this.state.side && !this.isActive(u)) return '動かせない部隊';
     if (u?.side === this.state.side) return this.isActive(u) ? '決定で部隊を選ぶ' : '行動済み';
-    return u ? '決定で敵の移動範囲を見る' : '決定でメニュー  N:次の部隊  E:番を終える';
+    return u ? '決定で敵の移動範囲を見る' : '2本指/ホイール: 地図を動かす  N: 次の部隊';
   }
 
   private logo: HTMLCanvasElement | null = null;
