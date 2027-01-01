@@ -15,7 +15,7 @@ import { openCloud } from '../save/cloud';
 import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress, type Progress } from '../save/progress';
 import { browserStorage, Slot } from '../save/slot';
 import { ART_W } from './art';
-import { BattleScene, type Cue } from './battle';
+import { BattleScene, explosion, type Cue } from './battle';
 import { css, expText, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
 import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
@@ -31,6 +31,8 @@ const STEP_MS = 70;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
 const BANNER_MS = 1100;
+/** 全滅した部隊が、地図の上で点滅してから爆発し、消えるまで。 */
+const DOOM = { blink: 360, blast: 800, gap: 160 } as const;
 
 export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end';
 
@@ -84,6 +86,8 @@ export class App {
   private anim: Anim | null = null;
   /** アニメーション中に地図から隠すユニット。 */
   private hidden = -1;
+  /** 戦闘で全滅し、まだ地図の上で爆発していない部隊。state からはもう消えている。 */
+  private doomed: readonly Unit[] = [];
   private undo: GameState | null = null;
   private pointer: { x: number; y: number } | null = null;
   private now = 0;
@@ -531,12 +535,35 @@ export class App {
     const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
     const battle = events.find((e) => e.type === 'battle')!;
     const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left, this.stage?.farSide);
+    // 戦闘画面が閉じていく間も地図に見えるよう、ここから描いておく
+    this.doomed = [battle.defender, battle.attacker].filter((u) => !this.state.units.some((x) => x.id === u.id));
     this.sound.setBattle(true);
     this.play(scene.ms, true, (ctx, t) => scene.draw(ctx, t), () => {
       this.sound.setBattle(false);
-      if (this.state.result) this.showResult();
-      else done();
+      this.explodeDoomed(() => {
+        if (this.state.result) this.showResult();
+        else done();
+      });
     }, undefined, scene.cues);
+  }
+
+  /** 全滅した部隊を地図の上で爆発させて消す。相打ちなら少しずらして続ける。 */
+  private explodeDoomed(done: () => void): void {
+    const units = this.doomed;
+    if (units.length === 0) return done();
+    const blastAt = (i: number): number => DOOM.blink + i * DOOM.gap;
+    this.play(blastAt(units.length - 1) + DOOM.blast, false, (ctx, t) => {
+      this.doomed = units.filter((_, i) => t < blastAt(i) + 60); // 閃光に隠れてから消す
+      units.forEach((u, i) => {
+        const x = hexX(u.pos) - this.camera.x;
+        const y = hexY(u.pos) - this.camera.y + VIEW.y;
+        if (t >= blastAt(i)) explosion(ctx, x + HEX_W / 2, y + HEX_H / 2, t - blastAt(i), u.id);
+        else if (Math.floor(t / 60) % 2) ctx.drawImage(sprite(u.type, u.side, 'flash'), x + 1, y + 1);
+      });
+    }, () => {
+      this.doomed = [];
+      done();
+    }, undefined, units.map((_, i) => ({ t: blastAt(i), sfx: 'boom', pan: 0 })));
   }
 
   // ---- 敵AIの番 ----
@@ -1026,6 +1053,7 @@ export class App {
       if (u.id === this.hidden) continue;
       this.drawUnitAt(ctx, u, hexX(u.pos) - this.camera.x, hexY(u.pos) - this.camera.y);
     }
+    for (const u of this.doomed) ctx.drawImage(sprite(u.type, u.side), hexX(u.pos) - this.camera.x + 1, hexY(u.pos) - this.camera.y + 1 + VIEW.y);
     if (sel) at(hexOverlay('770', false, true), sel.unit.pos);
     const blink = Math.floor(this.now / 250) % 2 === 0;
     for (const t of sel?.targets ?? []) at(hexOverlay(blink ? '711' : '733', false, true), t.pos);
