@@ -4,7 +4,7 @@ export interface MenuItem {
   label: string;
   /** 右端に寄せて書く補足。 */
   detail?: string;
-  /** 16×16 の絵。 */
+  /** 部隊の絵。 */
   icon?: HTMLCanvasElement;
   run: () => void;
 }
@@ -29,7 +29,7 @@ export class Menu {
     readonly onCancel: (() => void) | null,
     at?: { x: number; y: number },
   ) {
-    this.w = Math.max(...lines.map(textWidth), ...items.map((i) => textWidth(i.label) + 10 + (i.icon ? 18 : 0) + (i.detail ? textWidth(i.detail) + 8 : 0))) + 16;
+    this.w = Math.max(...lines.map(textWidth), ...items.map((i) => textWidth(i.label) + 10 + (i.icon ? 24 : 0) + (i.detail ? textWidth(i.detail) + 8 : 0))) + 16;
     this.row = items.some((i) => i.icon) ? 18 : LINE;
     this.h = lines.length * LINE + Math.min(VISIBLE, items.length) * this.row + 10 + (lines.length > 0 ? 3 : 0) + (items.length > VISIBLE ? 9 : 0);
     const clamp = (v: number, max: number) => Math.round(Math.max(2, Math.min(max - 2, v)));
@@ -80,8 +80,8 @@ export class Menu {
         rect(ctx, '135', this.x + 4, y, this.w - 8, this.row);
         frame(ctx, '357', this.x + 4, y, this.w - 8, this.row);
       }
-      if (item.icon) ctx.drawImage(item.icon, this.x + 7, y + 1);
-      text(ctx, item.label, this.x + (item.icon ? 27 : 13), ty, color);
+      if (item.icon) ctx.drawImage(item.icon, this.x + 6, y);
+      text(ctx, item.label, this.x + (item.icon ? 32 : 13), ty, color);
       if (item.detail) text(ctx, item.detail, this.x + this.w - 8, ty, color, 'right');
     });
     if (this.top > 0) text(ctx, '▲', this.x + this.w - 14, this.itemY(this.top) - LINE, '770');

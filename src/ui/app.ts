@@ -6,11 +6,14 @@ import { canMove, hexKey, reachable, unloadHexes, type Reach } from '../core/mov
 import { createGame, defOf, factoryAt, forces, getUnit, inMap, terrainAt, TURN_LIMIT, unitAt, type Factory, type GameState, type Unit } from '../core/state';
 import { MAPS, type MapDef } from '../data/maps';
 import { TERRAIN } from '../data/terrain';
-import { MAX_COUNT, SIDE_NAMES, type Side, type UnitTypeId, type Weapon } from '../data/units';
-import { BATTLE_MS, BattleScene } from './battle';
+import { MAX_COUNT, SIDE_NAMES, UNITS, type Side, type UnitTypeId, type Weapon } from '../data/units';
+import type { Sfx } from '../audio/sfx';
+import { Sound } from '../audio/sound';
+import { ART_W } from './art';
+import { BattleScene, type Cue } from './battle';
 import { css, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
-import { SIDE_COLORS, smallDigit, sprite } from './sprites';
+import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
 
 const VIEW = { y: 13, h: 174 };
@@ -40,6 +43,8 @@ interface Anim {
   draw: (ctx: Ctx, t: number) => void;
   /** 地図を描く前に、カメラを動かす。 */
   follow?: (t: number) => void;
+  /** まだ鳴らしていない効果音。時刻の順。 */
+  cues: Cue[];
   done: () => void;
 }
 
@@ -51,6 +56,7 @@ const exp = (u: Unit): string => (u.exp > 0 ? `★${u.exp}` : '');
 const rangeText = (w: Weapon): string => (w.range[0] === w.range[1] ? `${w.range[1]}` : `${w.range[0]}-${w.range[1]}`);
 
 export class App {
+  readonly sound = new Sound();
   state: GameState;
   cursor: Hex;
   camera = { x: 0, y: 0 };
@@ -76,6 +82,7 @@ export class App {
     this.terrain = renderTerrain(this.state);
     this.cursor = this.state.camps[0];
     this.focus(this.cursor);
+    this.sound.bgm('title');
   }
 
   // ---- 入力 ----
@@ -85,7 +92,10 @@ export class App {
     this.pointer = touch ? null : { x, y };
     if (this.menu) {
       const i = this.menu.itemAt(x, y);
-      if (i >= 0) this.menu.index = i;
+      if (i >= 0 && i !== this.menu.index) {
+        this.menu.index = i;
+        if (!touch) this.sound.play('cursor');
+      }
       return;
     }
     const h = this.scene === 'game' ? this.hexAtScreen(x, y) : null;
@@ -100,12 +110,15 @@ export class App {
     if (this.skipAnim()) return;
     this.pointerMove(x, y, touch);
     if (this.menu) {
-      if (this.menu.itemAt(x, y) >= 0) this.menu.items[this.menu.index].run();
+      if (this.menu.itemAt(x, y) >= 0) this.runItem();
       else this.menu.scroll(this.menu.arrowAt(x, y));
       return;
     }
     if (this.aiTurn) return;
-    if (this.scene === 'title') return this.openModeMenu();
+    if (this.scene === 'title') {
+      this.sound.play('ok');
+      return this.openModeMenu();
+    }
     if (y >= BUTTON_HIT.top && y < BUTTON_HIT.bottom) {
       const on = (b: { x: number; w: number }) => x >= b.x - 2 && x < b.x + b.w + 2;
       if (on(BUTTONS.menu)) return this.openSystemMenu();
@@ -123,12 +136,16 @@ export class App {
     if (this.menu) {
       if (b === 'up') this.menu.move(-1);
       if (b === 'down') this.menu.move(1);
-      if (b === 'confirm') this.menu.items[this.menu.index].run();
-      if (b === 'cancel') this.menu.onCancel?.();
+      if (b === 'up' || b === 'down') this.sound.play('cursor');
+      if (b === 'confirm') this.runItem();
+      if (b === 'cancel') this.cancel();
       return;
     }
     if (this.scene === 'title') {
-      if (b === 'confirm') this.openModeMenu();
+      if (b === 'confirm') {
+        this.sound.play('ok');
+        this.openModeMenu();
+      }
       return;
     }
     if (this.aiTurn) return;
@@ -136,13 +153,18 @@ export class App {
     switch (b) {
       case 'confirm': return this.confirm();
       case 'cancel': return this.cancel();
-      case 'up': return this.moveCursor({ c, r: r - 1 });
-      case 'down': return this.moveCursor({ c, r: r + 1 });
-      case 'left': return this.moveCursor({ c: c - 1, r });
-      case 'right': return this.moveCursor({ c: c + 1, r });
+      case 'up': return this.moveCursor({ c, r: r - 1 }, true);
+      case 'down': return this.moveCursor({ c, r: r + 1 }, true);
+      case 'left': return this.moveCursor({ c: c - 1, r }, true);
+      case 'right': return this.moveCursor({ c: c + 1, r }, true);
       case 'next': return this.nextUnit();
       case 'end': return this.confirmEndPhase();
     }
+  }
+
+  private runItem(): void {
+    this.sound.play('ok');
+    this.menu!.items[this.menu!.index].run();
   }
 
   /** 「戻す」で取り消せるものがあるか。 */
@@ -152,8 +174,12 @@ export class App {
 
   cancel(): void {
     if (this.anim) return;
-    if (this.menu) return this.menu.onCancel?.();
+    if (this.menu) {
+      if (this.menu.onCancel) this.sound.play('cancel');
+      return this.menu.onCancel?.();
+    }
     if (this.scene === 'title' || this.aiTurn) return;
+    this.sound.play('cancel');
     if (this.selection || this.inspect) {
       this.clearSelection();
     } else if (this.undo) {
@@ -170,8 +196,9 @@ export class App {
     return true;
   }
 
-  private moveCursor(h: Hex): void {
+  private moveCursor(h: Hex, sound = false): void {
     if (!inMap(this.state, h)) return;
+    if (sound) this.sound.play('cursor');
     this.cursor = h;
     this.focus(h);
   }
@@ -190,7 +217,10 @@ export class App {
     }
     this.inspect = null;
     const factory = factoryAt(this.state, h);
-    if (factory) return this.openFactory(factory);
+    if (factory) {
+      this.sound.play('select');
+      return this.openFactory(factory);
+    }
     if (!here) return; // 空いた場所では何も開かない。メニューはボタンか取消で開く
     if (here.side === this.state.side && this.isActive(here)) return this.choose(here);
     const fresh: Unit = { ...here, spent: 0, moved: false };
@@ -251,6 +281,7 @@ export class App {
 
   private select(u: Unit): void {
     this.inspect = null;
+    this.sound.play('select');
     this.selection = {
       unit: u,
       reach: canMove(this.state, u) ? reachable(this.state, u) : new Map(),
@@ -291,7 +322,11 @@ export class App {
       if (events.some((e) => e.type === 'over')) return this.showResult();
       this.undo = before;
       const captured = events.find((e) => e.type === 'factoryCaptured');
-      if (captured) return this.openCaptured(reach.hex, captured.gained);
+      if (captured) {
+        this.sound.play('capture');
+        return this.openCaptured(reach.hex, captured.gained);
+      }
+      if (events.some((e) => e.type === 'loaded' || e.type === 'stored')) this.sound.play('load');
       this.openMoveMenu(reach.hex, u.id, before);
     });
   }
@@ -299,6 +334,8 @@ export class App {
   /** follow なら、動く部隊をカメラで追う。 */
   private animateMove(u: Unit, path: readonly Hex[], done: () => void, pause = 0, follow = false): void {
     this.hidden = u.id;
+    const { moveClass } = defOf(u);
+    const sfx: Sfx = moveClass === 'air' ? 'jet' : moveClass === 'foot' ? 'walk' : 'engine';
     const at = (t: number): { x: number; y: number } => {
       const f = Math.max(0, Math.min(path.length - 1.001, (t - pause) / STEP_MS));
       const i = Math.floor(f);
@@ -311,7 +348,7 @@ export class App {
     }, () => {
       this.hidden = -1;
       done();
-    }, follow ? (t) => { const { x, y } = at(t); this.focusPoint(x, y); } : undefined);
+    }, follow ? (t) => { const { x, y } = at(t); this.focusPoint(x, y); } : undefined, [{ t: pause, sfx, pan: 0 }]);
   }
 
   private unload(transport: Unit, reach: Reach): void {
@@ -319,6 +356,7 @@ export class App {
     const cargo = transport.cargo!;
     this.clearSelection();
     this.dispatch({ type: 'unload', unit: transport.id, to: reach.hex });
+    this.sound.play('load');
     this.undo = before;
     this.moveCursor(reach.hex);
     this.openMoveMenu(reach.hex, cargo.id, before);
@@ -395,10 +433,12 @@ export class App {
     const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
     const battle = events.find((e) => e.type === 'battle')!;
     const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left);
-    this.play(BATTLE_MS, true, (ctx, t) => scene.draw(ctx, t), () => {
+    this.sound.setBattle(true);
+    this.play(scene.ms, true, (ctx, t) => scene.draw(ctx, t), () => {
+      this.sound.setBattle(false);
       if (this.state.result) this.showResult();
       else done();
-    });
+    }, undefined, scene.cues);
   }
 
   // ---- 敵AIの番 ----
@@ -421,11 +461,12 @@ export class App {
           const events = this.dispatch(action);
           this.moveCursor(action.to);
           if (events.some((e) => e.type === 'over')) return this.showResult();
-          if (events.some((e) => e.type === 'factoryCaptured')) this.banner('敵が工場を占領した！');
+          if (events.some((e) => e.type === 'factoryCaptured')) this.banner('敵が工場を占領した！', 'capture');
         }, AI_PAUSE_MS, true);
       }
       case 'unload':
         this.dispatch(action);
+        this.sound.play('load');
         this.moveCursor(action.to);
         return wait(AI_PAUSE_MS * 2);
       case 'attack': {
@@ -446,7 +487,8 @@ export class App {
     }
   }
 
-  private banner(message: string): void {
+  private banner(message: string, sfx: Sfx): void {
+    this.sound.play(sfx);
     const w = textWidth(message) + 24;
     this.play(BANNER_MS, false, (ctx) => {
       panel(ctx, Math.round((SCREEN_W - w) / 2), 88, w, 24);
@@ -461,6 +503,7 @@ export class App {
     this.menu = new Menu(['遊び方を選ぶ'], [
       { label: '1人で遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
       { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
+      { label: '音の設定', run: () => this.openSound(() => this.openModeMenu()) },
     ], () => { this.menu = null; }, { x: 40, y: 104 });
   }
 
@@ -484,10 +527,12 @@ export class App {
 
   private beginPhase(): void {
     const { side, turn } = this.state;
+    this.sound.bgm(side === 0 ? 'liberation' : 'terra');
     const first = this.state.units.find((u) => u.side === side);
     this.cursor = first ? first.pos : this.state.camps[side];
     this.focus(this.cursor);
-    if (this.aiTurn) return this.banner(`第${turn}ターン  ${SIDE_NAMES[side]}の番`);
+    if (this.aiTurn) return this.banner(`第${turn}ターン  ${SIDE_NAMES[side]}の番`, 'phase');
+    this.sound.play('phase');
     const close = () => { this.menu = null; };
     this.menu = new Menu([`第${turn}ターン`, `${SIDE_NAMES[side]}の番です`], [{ label: '開始', run: close }], close);
   }
@@ -518,10 +563,20 @@ export class App {
       { label: '番を終える', run: () => this.confirmEndPhase() },
       { label: '次の部隊へ', run: () => { close(); this.nextUnit(); } },
       { label: '遊び方', run: () => this.openHelp() },
+      { label: '音の設定', run: () => this.openSound(() => this.openSystemMenu()) },
       { label: '降伏', run: () => this.confirmSurrender() },
       { label: '閉じる', run: close },
     ];
     this.menu = new Menu([], items, close, { x: SCREEN_W, y: VIEW.y + 2 });
+  }
+
+  private openSound(back: () => void, index = 0): void {
+    const { settings } = this.sound;
+    const item = (label: string, key: 'bgm' | 'sfx', i: number): MenuItem => ({
+      label, detail: settings[key] ? '入' : '切', run: () => { this.sound.toggle(key); this.openSound(back, i); },
+    });
+    this.menu = new Menu(['音の設定', 'iPhoneは消音モードを切ると鳴ります'], [item('曲', 'bgm', 0), item('効果音', 'sfx', 1), { label: '閉じる', run: back }], back);
+    this.menu.index = index;
   }
 
   private confirmSurrender(): void {
@@ -577,8 +632,9 @@ export class App {
     this.undo = null;
     this.clearSelection();
     const lost = this.ai !== null && winner === this.ai;
+    this.sound.bgm(lost || winner === null ? 'lose' : 'win');
     const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '部隊が全滅した' : '敵部隊を全滅させた', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
-    const back = () => { this.menu = null; this.scene = 'title'; };
+    const back = () => { this.menu = null; this.scene = 'title'; this.sound.bgm('title'); };
     this.menu = new Menu(
       [winner === null ? '引き分け' : lost ? '敗北' : this.ai === null ? `${SIDE_NAMES[winner]}の勝利！` : '勝利！', winner === null && reason === 'annihilation' ? '両軍とも全滅した' : why, `第${this.state.turn}ターン`],
       [{ label: 'タイトルへ', run: back }], back);
@@ -586,14 +642,22 @@ export class App {
 
   // ---- 描画 ----
 
-  private play(ms: number, fullScreen: boolean, draw: Anim['draw'], done: () => void, follow?: Anim['follow']): void {
-    this.anim = { start: this.now, ms, fullScreen, draw, done, follow };
+  private play(ms: number, fullScreen: boolean, draw: Anim['draw'], done: () => void, follow?: Anim['follow'], cues: readonly Cue[] = []): void {
+    this.anim = { start: this.now, ms, fullScreen, draw, done, follow, cues: [...cues] };
   }
 
   private finishAnim(): void {
     const a = this.anim!;
     this.anim = null;
     a.done();
+  }
+
+  private playCues(): void {
+    const t = this.anim ? this.now - this.anim.start : 0;
+    while (this.anim?.cues.length && this.anim.cues[0].t <= t) {
+      const cue = this.anim.cues.shift()!;
+      if (t - cue.t < 200) this.sound.play(cue.sfx, cue.pan); // 裏に回っていた間の音は捨てる
+    }
   }
 
   private hexAtScreen(x: number, y: number): Hex | null {
@@ -665,6 +729,7 @@ export class App {
     this.now = now;
     if (this.anim && now - this.anim.start >= this.anim.ms) this.finishAnim();
     ctx.imageSmoothingEnabled = false;
+    this.playCues();
     if (this.scene === 'title') {
       this.drawTitle(ctx);
       this.menu?.draw(ctx);
@@ -711,7 +776,7 @@ export class App {
   private drawUnitAt(ctx: Ctx, u: Unit, x: number, y: number): void {
     const spent = defOf(u).moveClass === 'fixed' ? u.attacked : !this.isActive(u);
     const done = u.side === this.state.side && !this.state.result && u.id !== this.hidden && spent;
-    ctx.drawImage(sprite(u.type, u.side, done ? 'done' : 'normal'), x + 4, y + 2 + VIEW.y);
+    ctx.drawImage(sprite(u.type, u.side, done ? 'done' : 'normal'), x + 1, y + 1 + VIEW.y);
     if (u.count < MAX_COUNT) smallDigit(ctx, u.count, x + 17, y + 12 + VIEW.y, u.count <= 3 ? '744' : '777');
     if (u.cargo) {
       rect(ctx, '000', x + 3, y + 13 + VIEW.y, 6, 5);
@@ -804,9 +869,14 @@ export class App {
       const x = Math.max(0, 128 - half);
       rect(ctx, y < 2 ? '777' : y < 10 ? '555' : y < 30 ? '444' : '333', x, 150 + y, Math.min(SCREEN_W, half * 2), 1);
     }
+    const f = Math.floor(this.now / 160) % 2;
     PARADE.forEach((type, i) => {
-      ctx.drawImage(sprite(type, 0), 14 + (i % 3) * 24 + Math.floor(i / 3) * 10, 166 + Math.floor(i / 3) * 24);
-      ctx.drawImage(sprite(type, 1), 226 - (i % 3) * 24 - Math.floor(i / 3) * 10, 166 + Math.floor(i / 3) * 24);
+      const x = 4 + (i % 3) * 41 - Math.floor(i / 3) * 4;
+      const y = 160 + Math.floor(i / 3) * 30;
+      const air = UNITS[type].moveClass === 'air';
+      const dy = air ? Math.round(Math.sin(this.now / 300)) - 3 : 0;
+      ctx.drawImage(battleSprite(type, 0, air ? f : 0).image, x, y + dy);
+      ctx.drawImage(battleSprite(type, 1, air ? f : 0).image, SCREEN_W - ART_W - x, y + dy);
     });
     text(ctx, '1人用・2人対戦', 128, 112, '777', 'center');
     if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 130, '770', 'center');
