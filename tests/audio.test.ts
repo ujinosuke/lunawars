@@ -24,7 +24,7 @@ describe('音', () => {
           expect(near, `${i + 1}小節目`).not.toBe(1);
         }
       });
-      for (const p of [...song.arp, ...song.bass, ...song.drums, ...song.hats]) expect(p.length).toBe(16);
+      for (const p of [...song.arp, ...(song.stabs ?? []), ...song.bass, ...song.drums, ...song.hats]) expect(p.length).toBe(16);
       const steps = renderSong(song);
       let r = steps.next();
       while (!r.done) r = steps.next();
