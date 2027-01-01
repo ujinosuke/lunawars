@@ -12,10 +12,10 @@ import { HEX_H, inset } from '../src/ui/tiles';
 describe('画面の素材', () => {
   it('ドット絵は枠に収まり、1体につき透明を含め16色以内', () => {
     for (const type of Object.keys(UNITS) as UnitTypeId[]) for (const side of [0, 1] as const) {
-      const all = [drawUnit(type, side, 0), drawUnit(type, side, 1, 3)];
+      const all = [drawUnit(type, 0), drawUnit(type, 1, 3)];
       const colors = new Set(all.flatMap((p) => [...p.data]).map((v) => paletteOf(side)[v]));
       expect(colors.size, type).toBeLessThanOrEqual(16);
-      for (const p of [...all, drawIcon(type, side)]) {
+      for (const p of [...all, drawIcon(type)]) {
         expect(p.data.filter((v) => v > OUTLINE).length, type).toBeGreaterThan(40);
       }
       for (const p of all) expect(p.muzzle.x, type).toBeLessThanOrEqual(p.w);
