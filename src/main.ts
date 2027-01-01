@@ -24,8 +24,11 @@ function toScreen(e: MouseEvent): [number, number] {
 const touches = new Map<number, [number, number]>();
 /** 2本指で触れたら、すべての指が離れるまで選択や決定をしない。 */
 let gesture = false;
-/** 最後に触れたのが指か。click の pointerType はブラウザによって取れない。 */
+/** 最後に触れたのが指か。 */
 let lastTouch = false;
+/** 1本指で触れ始めた位置。大きく動いたらタップとみなさない。 */
+let tapStart: [number, number] = [0, 0];
+const TAP_SLOP = 12;
 const isTouch = (e: PointerEvent): boolean => e.pointerType === 'touch';
 const center = (): [number, number] => {
   const all = [...touches.values()];
@@ -40,7 +43,7 @@ const pan = (dx: number, dy: number): void => {
 addEventListener('pointerdown', (e) => {
   lastTouch = isTouch(e);
   if (!lastTouch) { gesture = false; return; }
-  if (e.isPrimary) { touches.clear(); gesture = false; }
+  if (e.isPrimary) { touches.clear(); gesture = false; tapStart = [e.clientX, e.clientY]; }
   touches.set(e.pointerId, [e.clientX, e.clientY]);
   if (touches.size > 1) gesture = true;
 });
@@ -54,11 +57,16 @@ addEventListener('pointermove', (e) => {
     pan(x0 - x1, y0 - y1);
   } else if (!gesture) app.pointerMove(...toScreen(e), true);
 });
-for (const type of ['pointerup', 'pointercancel'] as const) addEventListener(type, (e) => touches.delete(e.pointerId));
+addEventListener('pointerup', (e) => {
+  if (!touches.delete(e.pointerId) || gesture) return;
+  // iPhone の Safari は、canvas や余白のタップで window に click を送らないので、指を離した時点で決定する
+  if (Math.hypot(e.clientX - tapStart[0], e.clientY - tapStart[1]) <= TAP_SLOP) app.click(...toScreen(e), true);
+});
+addEventListener('pointercancel', (e) => touches.delete(e.pointerId));
 canvas.addEventListener('pointerleave', () => app.pointerLeave());
 // 上の帯のボタンは、画面のすぐ外を触っても押せるように、ページ全体で受け取る
 addEventListener('click', (e) => {
-  if (!gesture) app.click(...toScreen(e), lastTouch);
+  if (!lastTouch) app.click(...toScreen(e)); // 指のタップは pointerup で処理ずみ
 });
 addEventListener('contextmenu', (e) => {
   e.preventDefault();
