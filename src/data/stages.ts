@@ -509,6 +509,184 @@ const THUNDER_SKY: MapDef = {
   ],
 };
 
+const QUIET_MORNING: MapDef = {
+  id: 'stage13',
+  name: '静かな朝',
+  rows: [
+    'w.MMMM.w.M.M..v.ww....M.MM.M',
+    '...hh..Mw.wh.vv..hw.ww...h.M',
+    'M......wMMwhwv.hh..w....h.hM',
+    'ww.h....wh.whv.......w......',
+    'Mw...===.....F==.hh..h.....M',
+    'w.w=a.wh==.==.w.==w=h==b...M',
+    'M.=...h...=F..whww=.=..h=.h.',
+    'wh=hw......=.MwM.....h..==..',
+    '.A=...w..=h=.www.www..h.hhBw',
+    'M.==...==w=.==M=.===.hw.h==M',
+    '.h.w===w......=hF..w==.h=..h',
+    '...wa.w......w...h.h.h=b=..M',
+    '.whww........vv..w.wM......h',
+    'ww.h.hh......v.....wMw....wM',
+    '..h.h.hw.hhh.v.w.h..w..hh.h.',
+    'ww.wwwhwM..M.v.MM..wMM..MwMM',
+  ],
+  units: [
+    ...army(0, [
+
+    ]),
+    ...army(1, [
+
+    ]),
+  ],
+  stock: [
+    { c: 4, r: 5, units: ['tank', 'tank', 'assault', 'infantry', 'infantry', 'bike', 'antiAir', 'interceptor', 'attacker'] },
+    { c: 4, r: 11, units: ['heavy', 'tank', 'buggy', 'infantry', 'heavyInfantry', 'truck', 'artillery', 'samCar', 'rocketBuggy'] },
+    { c: 23, r: 5, units: ['tank', 'tank', 'assault', 'infantry', 'infantry', 'antiAir', 'fighter', 'artillery', 'buggy', 'assault'] },
+    { c: 23, r: 11, units: ['armored', 'tank', 'lightTank', 'infantry', 'heavyInfantry', 'samCar', 'attacker', 'rocketBuggy', 'heavy', 'fighter'] },
+    { c: 11, r: 6, units: ['fastTank', 'longArtillery'] },
+    { c: 16, r: 10, units: ['fastTank', 'longArtillery'] },
+    { c: 13, r: 4, units: ['fighter', 'fortress'] },
+  ],
+};
+
+const IRON_GATE: MapDef = {
+  id: 'stage14',
+  name: '鉄の門',
+  rows: [
+    'MMMwhMMMMMMMwwMMMwMwwwwMwMMw.',
+    'ww....wwhh.hwwMM.w.wM.......w',
+    'M.....hh....wMMMhh.ww...h.h.M',
+    'w.h....F==h.MwMM..hh......w.h',
+    'M...h==wwh==.h...h.w..h.wb..w',
+    'whhh=.w...w.==.w.w...=w===.h.',
+    'w.h==h..h.wh..==hwh==w=...==w',
+    'wA=..w...MMwh.=w==F=h===whwBM',
+    'M=h...whw......==..w=h.h===.M',
+    'M.==.w.w.w...==..hww.hwh..w.M',
+    'Mh..a=...h.==.Mw..hh.w...h..h',
+    '...w..==.==..wMM....hww..hhwM',
+    'h.......F..wMMMw..w.ww......M',
+    'M..w.hw.....MMMMM...www....hM',
+    'MwMwMwwwMM.wMM.MhwMhMwMMM.wwM',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 4, 6], ['infantry', 5, 10], ['heavyInfantry', 4, 8], ['bike', 3, 4], ['fortress', 6, 7],
+      ['tank', 6, 6], ['tank', 5, 8], ['tank', 4, 9], ['tank', 5, 5], ['assault', 4, 7],
+      ['artillery', 3, 6], ['longArtillery', 3, 8], ['antiAir', 2, 8], ['samCar', 2, 6], ['rocketBuggy', 5, 6],
+      ['interceptor', 1, 5], ['attacker', 1, 9], ['tank', 6, 9],
+    ]),
+    ...army(1, [
+      ['infantry', 23, 6], ['infantry', 23, 9], ['heavyInfantry', 22, 8], ['tank', 20, 7], ['tank', 20, 8],
+      ['tank', 20, 6], ['assault', 21, 7], ['armored', 21, 5], ['fortress', 23, 7], ['artillery', 22, 6],
+      ['antiAir', 23, 8], ['samCar', 24, 6], ['attacker', 26, 5], ['cannon', 21, 4], ['cannon', 21, 8],
+      ['mine', 18, 5], ['mine', 17, 8], ['mine', 26, 6], ['mine', 25, 6], ['antiAir', 24, 8],
+    ]),
+  ],
+  stock: [
+    { c: 4, r: 10, units: ['interceptor', 'airlifter', 'heavy', 'longArtillery'] },
+    { c: 25, r: 4, units: ['tank', 'cannon', 'truck', 'antiAir'] },
+    { c: 7, r: 3, units: ['attacker', 'tank', 'antiAir'] },
+    { c: 8, r: 12, units: ['rocketBuggy', 'fastTank', 'samCar'] },
+    { c: 18, r: 7, units: ['armored', 'buggy', 'artillery'] },
+  ],
+};
+
+const DAWN_LINE: MapDef = {
+  id: 'stage15',
+  name: '夜明けの境界',
+  rows: [
+    '.M..wMhMMhvMM..M..Mv.M...Mh.wM',
+    'h.h.h..Mh.v....w.h.v.....h....',
+    '..w...wM..v..wh===.v.......wBM',
+    'M.....MwM.v...=.w.=#h=.w..w==M',
+    '..........vv..=h..v.=w==.b=.ww',
+    '.....hw....v.h=whwvvh..h=.....',
+    '....h.....wv.w=hh..v..hh=....M',
+    'hh.....=F=hv.==hh==#.wh==w....',
+    'h.w..==...#==.F==h.v=F=....w.w',
+    '.w..=.h=..v...=....v..........',
+    'M...===h=#v...=..h.v.w.h.w.w.w',
+    'w..=a.hwwv==..=ww.wv..h.....wM',
+    'h==.......vv===..w.v.h.......w',
+    'hAh..whw..v..w=M...v.h.wM...w.',
+    'w.......w.v.whhMh..vh.w.wh.hhM',
+    'M.wM..h...vMM.M.w.vwwM.whMwh.M',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 4, 9], ['infantry', 6, 12], ['bike', 5, 8], ['airlifter', 2, 12, 'heavyInfantry'], ['tank', 6, 10],
+      ['tank', 6, 11], ['tank', 7, 10], ['fastTank', 5, 10], ['assault', 7, 9], ['artillery', 5, 11],
+      ['antiAir', 4, 10], ['samCar', 3, 11], ['buggy', 6, 9], ['interceptor', 3, 13], ['attacker', 1, 11],
+    ]),
+    ...army(1, [
+      ['infantry', 24, 6], ['infantry', 22, 4], ['heavyInfantry', 23, 5], ['airlifter', 27, 4, 'heavyInfantry'], ['tank', 22, 6],
+      ['tank', 22, 5], ['tank', 20, 4], ['assault', 23, 6], ['assault', 22, 7], ['fastTank', 23, 4],
+      ['artillery', 24, 5], ['longArtillery', 25, 5], ['antiAir', 24, 4], ['samCar', 26, 4], ['fighter', 27, 5],
+      ['fighter', 26, 1], ['mine', 26, 2], ['mine', 27, 3], ['heavy', 23, 7], ['infantry', 25, 6],
+      ['fighter', 28, 6],
+    ]),
+  ],
+  stock: [
+    { c: 4, r: 11, units: ['airlifter', 'airlifter', 'fortress', 'heavyInfantry', 'cannon', 'rocketBuggy'] },
+    { c: 25, r: 4, units: ['airlifter', 'heavy', 'heavyInfantry', 'cannon', 'attacker'] },
+    { c: 8, r: 7, units: ['interceptor', 'antiAir', 'tank'] },
+    { c: 14, r: 8, units: ['fighter', 'armored', 'samCar', 'longArtillery'] },
+    { c: 21, r: 8, units: ['attacker', 'assault', 'antiAir'] },
+  ],
+};
+
+const LAST_GUN: MapDef = {
+  id: 'stage16',
+  name: '最後の砲台',
+  rows: [
+    'MwM..ww.MwMMMwwww..wv...MwM.MMMM',
+    'ww......w......hwh.hv....ww.w.ww',
+    'M...w....wh....wwwh.v...MM......',
+    'h.....h..h..w.wMwMMhv..h..M....w',
+    'M...hw.ww=.h.ww.wM..vv...h.....w',
+    'M....====.=Fhh.....whv...h..h...',
+    'M..hahw.....==......v....=b=.h..',
+    'M..==w....w..w==..w..=.==..h=h.h',
+    'M.h=.h..ww.w..hh==.==.==...h=...',
+    'wA=.......M..hwh.=F=..hw==.w=B.w',
+    '..==....w...w..==h..==....===...',
+    '...w==.wh.w..==.....v.==.==...hM',
+    'M..haw==w=.==.w.....v...==..w...',
+    'M.w.....=.=F...hM.hhvv.h...h.h.w',
+    'M.hw......h....MMw...v.h.Mh....M',
+    'Mh...h.wh....wMMMM..v..w.M.....M',
+    '...............wM.w.v...wMM..hhM',
+    'wMwwMwM.wMMMMMMww.hMv.wwhw.whMMM',
+  ],
+  units: [
+    ...army(0, [
+      ['infantry', 5, 7], ['infantry', 5, 11], ['infantry', 5, 9], ['heavyInfantry', 6, 10], ['bike', 3, 7],
+      ['fortress', 7, 9], ['tank', 7, 10], ['tank', 6, 7], ['tank', 6, 12], ['fastTank', 7, 7],
+      ['heavy', 6, 9], ['artillery', 5, 8], ['artillery', 5, 10], ['longArtillery', 4, 9], ['antiAir', 4, 8],
+      ['antiAir', 4, 10], ['samCar', 3, 9], ['buggy', 5, 5], ['rocketBuggy', 6, 13], ['fighter', 2, 7],
+      ['interceptor', 2, 11], ['attacker', 1, 7],
+    ]),
+    ...army(1, [
+      ['infantry', 26, 8], ['infantry', 26, 11], ['infantry', 24, 7], ['heavyInfantry', 25, 9], ['tank', 23, 8],
+      ['tank', 23, 10], ['tank', 22, 9], ['tank', 24, 11], ['assault', 24, 9], ['assault', 23, 7],
+      ['armored', 24, 8], ['armored', 24, 10], ['heavy', 25, 10], ['artillery', 26, 9], ['longArtillery', 27, 10],
+      ['antiAir', 26, 7], ['antiAir', 26, 10], ['samCar', 27, 8], ['buggy', 23, 11], ['fighter', 29, 6],
+      ['fighter', 29, 12], ['attacker', 30, 8], ['cannon', 25, 7], ['cannon', 25, 11], ['cannon', 28, 7],
+      ['mine', 28, 8], ['mine', 28, 9], ['mine', 28, 10], ['fighter', 30, 7], ['fighter', 30, 11],
+      ['heavy', 24, 6], ['attacker', 30, 10],
+    ]),
+  ],
+  stock: [
+    { c: 4, r: 6, units: ['interceptor', 'attacker', 'airlifter', 'heavy', 'infantry'] },
+    { c: 4, r: 12, units: ['fighter', 'samCar', 'truck', 'heavyInfantry', 'cannon'] },
+    { c: 26, r: 6, units: ['fighter', 'attacker', 'fortress', 'armored', 'heavyInfantry'] },
+    { c: 11, r: 5, units: ['tank', 'assault', 'antiAir'] },
+    { c: 11, r: 13, units: ['fastTank', 'rocketBuggy', 'samCar'] },
+    { c: 18, r: 9, units: ['fortress', 'fighter', 'longArtillery'] },
+  ],
+};
+
 export const STAGES: readonly Stage[] = [
   {
     map: MINE_GATE,
@@ -678,5 +856,65 @@ export const STAGES: readonly Stage[] = [
       { place: 'plain', lines: ['月の裏側の山の向こうで、', '大きな砲が、ゆっくりと', '街のほうへ向きはじめた。'] },
     ],
     plan: ['中央の工場に戦闘機が2機。早く取る', '対空ミサイルは隣の敵を撃てない', '山の間は車両が通りにくい。道を選ぶ'],
+  },
+  {
+    map: QUIET_MORNING,
+    farSide: true,
+    before: [
+      { place: 'plain', who: 'minato', lines: ['おはようございます、班長。', '月の長い夜が明けます。', '……敵も味方も、まだ眠っています。'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0], ['bike', 0]], lines: ['部隊は全部、2つの工場の中だ。', '1回の番に出せるのは、工場のまわりの', '空いたマスの数まで。順番が大事だぞ。'] },
+      { place: 'factory', who: 'sena', show: [['fighter', 0], ['fortress', 0]], lines: ['真ん中の北の工場に、戦闘機と', 'マザーロードがいる。早い者勝ちさ。', '朝いちばんの競走だね。'] },
+    ],
+    after: [
+      { place: 'plain', who: 'minato', show: [['infantry', 0], ['tank', 0]], lines: ['砲台までの道が開けました。', '街に狙いが定まるまで、', 'あと少ししか時間がありません。'] },
+      { place: 'camp', who: 'vega', lines: ['鉄の門を閉じろ。', '固定砲を並べ、地雷をまけ。', '作業員ごときに、破れるものか。'] },
+    ],
+    plan: ['部隊はすべて工場の中。足の速い部隊から出す', '工場から出した部隊は、次の番から動ける', '中央北の工場に、戦闘機と要塞戦車'],
+  },
+  {
+    map: IRON_GATE,
+    farSide: true,
+    before: [
+      { place: 'mountain', who: 'minato', show: [['cannon', 1], ['mine', 1], ['cannon', 1]], lines: ['鉄の門です。固定砲が2門、', '射程は2から6。山にはさまれて、', '回り道はほとんどありません。'] },
+      { place: 'mountain', who: 'law', lines: ['聞こえるか、作業員。ロウだ。', '固定砲は、隣に入られると撃てん。', '動くこともできない。そこが弱みだ。'] },
+      { place: 'mountain', who: 'gen', show: [['fortress', 0], ['longArtillery', 0]], lines: ['敵に教わるとは、世も末だな。', '……マザーロードを先頭に立てろ。', 'あれなら、砲を浴びても進める。'] },
+    ],
+    after: [
+      { place: 'mountain', who: 'gen', show: [['fortress', 0]], lines: ['門ってのはな、開けるために', 'あるんだ。', '……よくやった、マザーロード。'] },
+      { place: 'camp', who: 'vega', lines: ['ロウめ、情報を売ったか。', '構わん。砲はもう組み上がる。', '夜明けの境界で、足を止めろ。'] },
+    ],
+    plan: ['固定砲の射程は2から6。隣に入れば撃てない', '防御の高い要塞戦車を前に立てる', '手前の2つの工場で、先に数をそろえる'],
+  },
+  {
+    map: DAWN_LINE,
+    before: [
+      { place: 'valley', who: 'minato', lines: ['夜明けの境界、昼と夜の間です。', '見てください、地平線の上。', '……地球が、また見えました。'] },
+      { place: 'bridge', who: 'sena', show: [['airlifter', 0], ['airlifter', 0]], lines: ['谷が2本。工場にクジラが2機、', 'ここにも1機。全部飛ばそう。', '今日がいちばん忙しい日だ。'] },
+      { place: 'camp', who: 'law', show: [['fighter', 1], ['airlifter', 1]], lines: ['本隊も輸送機を使ってくる。', '司令塔を空けるな。', '私なら、そこに歩兵を降ろす。'] },
+    ],
+    after: [
+      { place: 'plain', who: 'sena', show: [['airlifter', 0], ['interceptor', 0]], lines: ['みんな、渡れたね。', '誰も置いてこなかった。', '輸送機乗りの、いちばんの自慢だよ。'] },
+      { place: 'plain', who: 'minato', lines: ['砲台が見えます。', '班長……坑道で無線をつないだ日から、', 'ずいぶん遠くまで来ましたね。'] },
+    ],
+    plan: ['輸送機で谷を2本越え、中央の工場を取る', '敵も空から歩兵を運ぶ。司令塔を空けない', '中央の工場に戦闘機と重装戦車'],
+  },
+  {
+    map: LAST_GUN,
+    before: [
+      { place: 'camp', who: 'vega', show: [['fortress', 1], ['cannon', 1], ['fighter', 1]], lines: ['よくここまで来た。だが終わりだ。', '船も空気も、すべてテラ社の金だ。', '月は、我々のものだ。'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0], ['fortress', 0], ['heavy', 0]], lines: ['掘ったのは、おれたちだ。', '直したのも、暮らしたのもな。', '……ドーザー、最後のひと仕事だ。'] },
+      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['fighter', 0], ['attacker', 0]], lines: ['空は引き受けた。', '終わったら、地球が見える所まで', '全員乗せて飛んであげる。'] },
+      { place: 'plain', who: 'minato', lines: ['街のみんなが、無線を聞いています。', '最後の砲台を、止めましょう。', '班長、指揮をお願いします！'] },
+    ],
+    after: [
+      { place: 'camp', who: 'minato', show: [['infantry', 0], ['infantry', 0], ['infantry', 0]], lines: ['砲台、止まりました！', '街は無事です。……無事です！', '班長、勝ちました！'] },
+      { place: 'camp', who: 'vega', lines: ['……なぜだ。数でも装備でも、', '我々が上だった。お前たちは、', 'ただの作業員ではないか。'] },
+      { place: 'camp', who: 'law', lines: ['だから負けたのだ、ヴェガ。', '彼らは、自分の家を守っていた。', '……撤退命令は、私が出そう。'] },
+      { place: 'plain', who: 'sena', show: [['airlifter', 0]], lines: ['約束だ、全員乗りな！', 'ほら、窓の外。', '地球って、あんなに小さいんだね。'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0], ['tank', 0]], lines: ['ドーザーから砲を降ろしたよ。', 'もう撃つ相手はいないからな。', 'あしたからは、また掘る仕事だ。'] },
+      { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['翌年、ルナリアは自分たちの', '議会を開いた。最初の議題は、', '操車場の名前だったという。'] },
+      { place: 'plain', lines: ['月は、だれのものか。', 'その問いに、街の子どもは', 'こう答える。「ここに住む、みんなの」'] },
+    ],
+    plan: ['固定砲は3門。輸送機や山ぎわから隣へ入る', '中央の工場に、要塞戦車と戦闘機', '敵の工場からも増援が来る。長引かせない'],
   },
 ];

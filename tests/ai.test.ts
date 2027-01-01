@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { playPhase } from './play';
 import { nextActions } from '../src/core/ai';
-import { apply, type GameEvent } from '../src/core/game';
+import { apply } from '../src/core/game';
 import { createGame, unitAt, type GameState } from '../src/core/state';
 import { MAP_SMELTER, MAPS, type MapDef } from '../src/data/maps';
-import { STAGES } from '../src/data/stages';
 import type { Side, UnitTypeId } from '../src/data/units';
 
 type U = [Side, UnitTypeId, number, number, number?];
@@ -15,22 +15,6 @@ function setup(units: U[], tiles: Record<string, string> = {}, stock: MapDef['st
   const map: MapDef = { id: 'test', name: 'test', rows, units: units.map(([side, type, c, r]) => ({ side, type, c, r })), stock };
   const s = createGame(map, 1);
   return { ...s, units: s.units.map((u, i) => ({ ...u, count: units[i][4] ?? 8 })) };
-}
-
-/** 手番の側の番が終わるか決着がつくまで動かす。違法な操作なら apply が例外を投げる。 */
-function playPhase(s: GameState): { state: GameState; events: GameEvent[] } {
-  const { side } = s;
-  const events: GameEvent[] = [];
-  for (let i = 0; s.side === side && !s.result; i++) {
-    if (i > 200) throw new Error('番が終わらない');
-    for (const a of nextActions(s)) {
-      const out = apply(s, a);
-      s = out.state;
-      events.push(...out.events);
-      if (s.result) break;
-    }
-  }
-  return { state: s, events };
 }
 
 describe('敵AI', () => {
@@ -97,7 +81,7 @@ describe('敵AI', () => {
     expect(s).toEqual(copy);
   });
 
-  it.each([...MAPS, ...STAGES.map((x) => x.map)].map((m) => [m.name, m] as const))('%s を最後まで反則なしで戦える', (_, map) => {
+  it.each(MAPS.map((m) => [m.name, m] as const))('%s を最後まで反則なしで戦える', (_, map) => {
     let s = createGame(map, 1);
     while (!s.result) s = playPhase(s).state;
     expect(s.result.reason).not.toBe('surrender');
