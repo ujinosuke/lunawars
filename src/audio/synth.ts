@@ -1,6 +1,6 @@
 /**
  * PCエンジンの音源にならった、32個の値（0〜31）をくり返す波形メモリ音源。
- * 音量は5ビット、音の変化は1/60秒ごと。ブラウザの機能は使わず、数値の列を作るだけ。
+ * 音量は1.5デシベル刻み、音の変化は1/60秒ごと。ブラウザの機能は使わず、数値の列を作るだけ。
  */
 export const RATE = 32000;
 const TICK = RATE / 60;
@@ -41,6 +41,8 @@ export interface Instrument {
   attack?: number;
   /** 音の長さのうち鳴らす割合。 */
   gate?: number;
+  /** 鳴り終わってから消えるまでの長さ（1/60秒）。 */
+  release?: number;
   vibrato?: number;
   /** -1（左）〜1（右） */
   pan?: number;
@@ -61,7 +63,7 @@ export function addNote(out: readonly Float32Array[], inst: Instrument, n: Note,
   const size = out[0].length;
   const start = Math.round(n.at * RATE);
   const hold = n.length * (inst.gate ?? 0.9) * RATE;
-  const release = 4 * TICK;
+  const release = (inst.release ?? 4) * TICK;
   const total = Math.floor(hold + release);
   const table = inst.wave === 'noise' ? null : WAVES[inst.wave];
   const peak = n.volume ?? inst.volume;
@@ -79,7 +81,8 @@ export function addNote(out: readonly Float32Array[], inst: Instrument, n: Note,
       const body = inst.sustain + (1 - inst.sustain) * Math.exp(-tick * inst.decay);
       const rise = Math.min(1, (tick + 1) / (inst.attack ?? 1));
       const fall = i > hold ? Math.max(0, 1 - (i - hold) / release) : 1;
-      level = Math.round(peak * body * rise * fall) / 31;
+      const loud = (peak * body * rise * fall) / 31;
+      level = loud < 0.004 ? 0 : 10 ** (-0.075 * Math.round(Math.log10(loud) / -0.075));
       const f = i / total;
       const hz = n.hzTo === undefined ? n.hz : n.hz * (n.hzTo / n.hz) ** f;
       const sway = inst.vibrato && tick > 14 ? 1 + Math.sin(tick * 0.62) * inst.vibrato : 1;
@@ -131,10 +134,11 @@ export function parseMml(mml: string): { tones: Tone[]; beats: number } {
   return { tones, beats: beat };
 }
 
-/** 'Am' や 'B-' などの和音を、根音からの高さ（0〜11）で返す。 */
-export function chordTones(name: string): [number, number, number] {
-  const m = name.match(/^([A-G])([+-]?)(m?)$/);
+/** 'Am7' 'FM7' 'B-' などの和音を、根音、3度、5度、あれば7度の高さで返す。 */
+export function chordTones(name: string): number[] {
+  const m = name.match(/^([A-G])([+-]?)(m?)(M?7)?$/);
   if (!m) throw new Error(`読めない和音: ${name}`);
   const root = (NAMES[m[1].toLowerCase()] + (m[2] === '+' ? 1 : m[2] === '-' ? 11 : 0)) % 12;
-  return [root, root + (m[3] ? 3 : 4), root + 7];
+  const seventh = m[4] === 'M7' ? [root + 11] : m[4] ? [root + 10] : [];
+  return [root, root + (m[3] ? 3 : 4), root + 7, ...seventh];
 }

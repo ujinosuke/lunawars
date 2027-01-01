@@ -1,8 +1,8 @@
 import type { Sfx } from '../audio/sfx';
-import { weaponAgainst, type Fighter, type Matchup } from '../core/combat';
+import { expGain, weaponAgainst, type Fighter, type Matchup } from '../core/combat';
 import { defOf, factoryAt, terrainAt, type GameState, type Unit } from '../core/state';
 import { sameHex } from '../core/hex';
-import { EXP_PERCENT, type Side } from '../data/units';
+import { EXP_PERCENT, MAX_EXP, type Side } from '../data/units';
 import { ART_H, ART_W } from './art';
 import { backdrop } from './backdrop';
 import { planBattle, type BattlePlan, type Shot } from './battlePlan';
@@ -19,8 +19,12 @@ const ENTER_MS = 650;
 /** 地形、支援、包囲の効果を1つずつ足していく時刻。 */
 const STEP_AT = [700, 900, 1100] as const;
 const FIRE_AT = 1400;
-/** 最後の撃破から、画面を閉じるまで。 */
-const AFTER_MS = 1150;
+/** 最後の撃破から、経験値を見せるまで。 */
+const EXP_WAIT_MS = 600;
+/** 星が1つずつともる間隔。 */
+const STAR_MS = 220;
+/** 経験値を見せてから、画面を閉じるまで。 */
+const EXP_MS = 2000;
 
 type ShotKind = 'bullet' | 'shell' | 'missile' | 'lob' | 'rocketLob';
 
@@ -36,6 +40,8 @@ interface Team {
   kind: ShotKind;
   ground: HTMLCanvasElement;
   deaths: readonly (number | null)[];
+  /** 戦闘後の経験値。全滅したら null。 */
+  expAfter: number | null;
 }
 
 export interface Cue {
@@ -58,6 +64,8 @@ const FIRE_SFX: Record<ShotKind, Sfx> = { bullet: 'gun', shell: 'cannon', missil
 export class BattleScene {
   readonly ms: number;
   readonly cues: readonly Cue[];
+  /** 経験値を見せはじめる時刻。 */
+  private readonly expAt: number;
   /** 0 が攻撃側、1 が防御側。 */
   private readonly teams: readonly [Team, Team];
   private readonly plan: BattlePlan;
@@ -65,6 +73,7 @@ export class BattleScene {
   constructor(s: GameState, attacker: Unit, defender: Unit, private readonly m: Matchup, left: readonly [number, number]) {
     const fires: [boolean, boolean] = [m.attacker.attack > 0, m.defender.attack > 0];
     this.plan = planBattle([attacker.count, defender.count], left, fires, m.indirect, attacker.id * 31 + defender.id + s.turn * 7);
+    const gain = expGain(defender, left);
     const make = (unit: Unit, foe: Unit, i: 0 | 1): Team => {
       const t = terrainAt(s, unit.pos);
       const camp = s.camps.findIndex((c) => sameHex(c, unit.pos));
@@ -77,10 +86,12 @@ export class BattleScene {
         kind: shotKind(unit, foeInAir, m.indirect),
         ground: backdrop(t, VIEW.w + SCROLL, VIEW.h, VIEW.w / 2 + (unit.side === 0 ? SCROLL : 0), unit.side, owner),
         deaths: this.plan.deaths[i],
+        expAfter: left[i] === 0 ? null : Math.min(MAX_EXP, unit.exp + gain[i]),
       };
     };
     this.teams = [make(attacker, defender, 0), make(defender, attacker, 1)];
-    this.ms = FIRE_AT + this.plan.end + AFTER_MS;
+    this.expAt = FIRE_AT + this.plan.end + EXP_WAIT_MS;
+    this.ms = this.expAt + EXP_MS;
     this.cues = this.makeCues();
   }
 
@@ -102,7 +113,22 @@ export class BattleScene {
       if (!shot.kills) cues.push({ t: FIRE_AT + shot.hit, sfx: 'hit', pan: pan(foe) });
     }
     for (const team of this.teams) for (const d of team.deaths) if (d !== null) cues.push({ t: FIRE_AT + d, sfx: 'boom', pan: pan(team) });
+    for (const team of this.teams) for (let i = team.unit.exp; i < (team.expAfter ?? 0); i++) {
+      cues.push({ t: this.starAt(team, i), sfx: 'exp', pan: pan(team) });
+    }
     return cues.sort((a, b) => a.t - b.t);
+  }
+
+  /** i 番目の星がともる時刻。 */
+  private starAt(team: Team, i: number): number {
+    return this.expAt + 250 + (i - team.unit.exp) * STAR_MS;
+  }
+
+  /** now の時点で見せる経験値。 */
+  private expShown(team: Team, now: number): number {
+    let n = team.unit.exp;
+    while (n < (team.expAfter ?? 0) && now >= this.starAt(team, n)) n++;
+    return n;
   }
 
   draw(ctx: Ctx, now: number): void {
@@ -127,7 +153,10 @@ export class BattleScene {
     rect(ctx, '000', VIEW.w, VIEW.y, 2, VIEW.h);
     rect(ctx, '245', 0, VIEW.y - 1, SCREEN_W, 1);
     rect(ctx, '245', 0, VIEW.y + VIEW.h, SCREEN_W, 1);
-    for (const team of this.teams) this.drawHud(ctx, team, now, t);
+    for (const team of this.teams) {
+      this.drawHud(ctx, team, now, t);
+      if (now >= this.expAt) this.drawExp(ctx, team, now);
+    }
     const notes = [this.m.indirect && '間接攻撃', this.m.surrounded && now >= STEP_AT[2] && '包囲！ 攻防が半減'].filter(Boolean).join('  ');
     if (notes) text(ctx, notes, 128, 211, '770', 'center');
     ctx.restore();
@@ -256,6 +285,33 @@ export class BattleScene {
 
   // ---- 数値 ----
 
+  /** 戦闘の終わりに、得た経験値と増えた星を見せる。 */
+  private drawExp(ctx: Ctx, team: Team, now: number): void {
+    const w = 113;
+    const x = viewX(team.side) + 7;
+    const y = VIEW.y + 46;
+    const { expAfter, unit } = team;
+    if (expAfter === null) {
+      panel(ctx, x, y, w, 20);
+      text(ctx, '全滅', x + w / 2, y + 4, '742', 'center');
+      return;
+    }
+    const gain = expAfter - unit.exp;
+    const shown = this.expShown(team, now);
+    panel(ctx, x, y, w, 46);
+    text(ctx, '経験値', x + 7, y + 4, '777');
+    text(ctx, gain > 0 ? `+${gain}` : unit.exp === MAX_EXP ? '最大' : '+0', x + w - 7, y + 4, gain > 0 ? '770' : '355', 'right');
+    for (let i = 0; i < MAX_EXP; i++) {
+      const fresh = i >= unit.exp && i < shown;
+      const color = i >= shown ? '233' : fresh && now - this.starAt(team, i) < 160 ? '777' : fresh ? '772' : '750';
+      text(ctx, '★', Math.round(x + 7 + i * 12.4), y + 17, color);
+    }
+    const rate = (n: number): string => `×${EXP_PERCENT[n] / 100}`;
+    const grown = shown === expAfter && EXP_PERCENT[expAfter] > EXP_PERCENT[unit.exp];
+    text(ctx, '威力', x + 7, y + 30, '566');
+    text(ctx, grown ? `${rate(unit.exp)}→${rate(expAfter)}` : rate(shown), x + w - 7, y + 30, grown ? '770' : '777', 'right');
+  }
+
   private drawHud(ctx: Ctx, team: Team, now: number, t: number): void {
     const { unit, side, stats } = team;
     const def = defOf(unit);
@@ -266,7 +322,8 @@ export class BattleScene {
 
     rect(ctx, c.d, ox, 0, VIEW.w, 2);
     text(ctx, def.name, ox + 4, 3, c.l);
-    if (unit.exp > 0) text(ctx, `★${unit.exp}`, ox + VIEW.w - 30, 3, '770', 'right');
+    const stars = this.expShown(team, now);
+    if (stars > 0) text(ctx, `★${stars}`, ox + VIEW.w - 30, 3, '770', 'right');
     text(ctx, `${def.kind} ${team.role}`, ox + 4, 15, '566');
     panel(ctx, ox + VIEW.w - 27, 4, 25, 21);
     bigDigit(ctx, alive, ox + VIEW.w - 19, 7, fresh ? '777' : alive <= 3 ? '742' : c.l);

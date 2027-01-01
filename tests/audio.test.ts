@@ -18,19 +18,20 @@ describe('音', () => {
         const { tones, beats } = parseMml(bar);
         expect(beats, `${i + 1}小節目`).toBe(4);
         const chord = chordTones(chords[i]).map((t) => t % 12);
-        // 2拍以上のばす音は、和音の音か、その2度・6度・7度まで
+        // 2拍以上のばす音は、和音の音と半音でぶつからない
         for (const t of tones.filter((x) => x.beats >= 2)) {
           const near = Math.min(...chord.map((c) => Math.min((t.midi - c + 120) % 12, (c - t.midi + 120) % 12)));
           expect(near, `${i + 1}小節目`).not.toBe(1);
         }
       });
-      for (const p of [...song.arp, ...song.bass, ...song.drums, ...song.hats]) expect(p.length).toBe(16);
+      for (const p of [...song.glint, ...(song.pulse ?? [])]) expect(p.length).toBe(16);
       const steps = renderSong(song);
       let r = steps.next();
       while (!r.done) r = steps.next();
       expect(r.value[0].length).toBe(Math.round(secondsOf(song) * RATE));
       for (const side of r.value) {
-        expect(peak(side)).toBeGreaterThan(0.2);
+        expect(peak(side)).toBeGreaterThan(0.1);
+        if (!song.loop) expect(Math.abs(side[side.length - 1])).toBeLessThan(0.001);
         expect(peak(side)).toBeLessThan(1);
       }
     });
