@@ -419,10 +419,10 @@ describe('経験値', () => {
     const d = getUnit(setup([[1, 'tank', 4, 4]]), 0);
     expect([expGain(d, [8, 0]), expGain(d, [8, 8]), expGain(d, [5, 3])]).toEqual([[2, 1], [0, 2], [1, 1]]);
   });
-  it('与えるダメージだけが増え、★7で2倍、上限は8', () => {
+  it('与えるダメージだけが増え、★7で1.8倍、★8で2倍、上限は8', () => {
     expect(remaining(8, 50, 50, 8, 10, 0)).toBe(6); // 850-200
-    expect(remaining(8, 50, 50, 8, 10, 7)).toBe(4); // 850-400
-    expect(remaining(8, 50, 50, 8, 10, 8)).toBe(4);
+    expect(remaining(8, 50, 40, 8, 10, 7)).toBe(4); // 850-432
+    expect(remaining(8, 50, 40, 8, 10, 8)).toBe(3); // 850-480
     const s = edit(setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'tank', 8, 0]]), 0, { exp: 7 });
     expect(getUnit(act(s, { type: 'attack', unit: 0, target: 1 }), 0).exp).toBe(8);
   });

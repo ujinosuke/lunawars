@@ -64,4 +64,4 @@ export const SIDE_NAMES = ['月面解放軍', 'テラ社軍'] as const;
 export const MAX_COUNT = 8;
 export const MAX_EXP = 8;
 /** 経験値（★の数）ごとの、与えるダメージの倍率（%）。 */
-export const EXP_PERCENT = [100, 105, 110, 120, 130, 140, 160, 200, 200] as const;
+export const EXP_PERCENT = [100, 105, 110, 120, 130, 140, 160, 180, 200] as const;
