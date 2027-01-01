@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderSfx, SFX, type Sfx } from '../src/audio/sfx';
+import type { Score } from '../src/audio/orchestra';
 import { renderSong, secondsOf, SONGS, type Song } from '../src/audio/songs';
 import { chordTones, parseMml, RATE, WAVES } from '../src/audio/synth';
 
@@ -9,9 +10,9 @@ describe('音', () => {
   it('波形は32個の値でできている', () => {
     for (const w of Object.values(WAVES)) expect(w.length).toBe(32);
   });
-  for (const [name, song] of Object.entries<Song>(SONGS)) {
+  for (const [name, song] of Object.entries<Song | Score>(SONGS)) {
     it(`曲 ${name}: 小節の長さがそろい、長い音は和音に合い、音が割れない`, () => {
-      for (const part of [song, ...(song.intro ? [song.intro] : [])]) {
+      for (const part of ['leads' in song ? null : song.intro, song].filter((x) => !!x)) {
         const chords = part.chords.split(' ');
         const bars = part.lead.split('|');
         expect(bars.length).toBe(chords.length);
@@ -25,7 +26,10 @@ describe('音', () => {
             expect(near, `${i + 1}小節目`).not.toBe(1);
           }
         });
-        for (const p of [...part.arp, ...(part.stabs ?? []), ...part.bass, ...part.drums, ...part.hats]) expect(p.length).toBe(16);
+        const lines = 'leads' in part
+          ? [...part.runs.map((x) => x.line), ...part.bass.map((x) => x.line), ...part.drums.flatMap((x) => x.lines)]
+          : [...part.arp, ...(part.stabs ?? []), ...part.bass, ...part.drums, ...part.hats];
+        for (const p of lines) expect(p.length).toBe(16);
       }
       const steps = renderSong(song);
       let r = steps.next();
