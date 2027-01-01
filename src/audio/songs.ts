@@ -1,8 +1,8 @@
 import { addNote, chordTones, hzOf, parseMml, RATE, type Instrument } from './synth';
 
 /**
- * 曲はすべてこのゲームのために書いたもの。月面の静けさと厳かさを基調に、音数を減らして長い余韻を残す。
- * 低い持続音、合唱ふうの和音2つ、主旋律、そのこだま、低い鐘の6つの音で鳴らす。
+ * 曲はすべてこのゲームのために書いたもの。弾む低音と太鼓の上に、覚えやすい短い節をくり返す。
+ * 広がる和音と長めのこだまで、月面らしい遠さを残す。
  */
 export interface Song {
   bpm: number;
@@ -12,80 +12,104 @@ export interface Song {
   /** 主旋律。| で小節を区切る。 */
   lead: string;
   leadInst: Instrument;
-  /** 和音のふくらみ方。 */
+  /** 主旋律のこだまの強さ（0〜1）。 */
+  echo: number;
   pad: Instrument;
   /** 16分音符ごとの和音の音（0〜7、和音の数を越えると1オクターブ上）。小節ごとにくり返す。 */
-  glint: readonly string[];
-  /** 何小節ごとに低い鐘を1つ打つか。 */
-  toll?: number;
-  /** 低音の脈。k だけを使い、心拍のように弱く打つ。 */
-  pulse?: readonly string[];
+  arp: readonly string[];
+  arpInst: Instrument;
+  /** 0 根音  1 5度  2 1オクターブ上 */
+  bass: readonly string[];
+  /** k 大太鼓  s 小太鼓  c 手拍子  t 中太鼓 */
+  drums: readonly string[];
+  /** h 短い  o 長い */
+  hats: readonly string[];
 }
 
-const bell: Instrument = { wave: 'bell', volume: 15, decay: 0.02, sustain: 0.25, attack: 2, gate: 1, release: 50, vibrato: 0.003, pan: -0.15 };
-const flute: Instrument = { wave: 'choir', volume: 14, decay: 0.006, sustain: 0.6, attack: 20, gate: 0.95, release: 45, vibrato: 0.004, pan: -0.15 };
-const far: Instrument = { ...flute, volume: 13, attack: 30 };
-const pad: Instrument = { wave: 'choir', volume: 8, decay: 0.002, sustain: 0.7, attack: 75, gate: 1, release: 80 };
-const glass: Instrument = { wave: 'sine', volume: 6, decay: 0.05, sustain: 0.05, attack: 2, gate: 1, release: 40, pan: 0.5 };
-/** 遠くで鳴る大きな鐘 */
-const TOLL: Instrument = { wave: 'bell', volume: 12, decay: 0.012, sustain: 0, attack: 1, gate: 1, release: 60, pan: 0.2 };
-const drone: Instrument = { wave: 'sine', volume: 17, decay: 0.004, sustain: 0.55, attack: 24, gate: 1, release: 50 };
+const REST = '................';
+const bell: Instrument = { wave: 'bell', volume: 21, decay: 0.035, sustain: 0.35, release: 12, vibrato: 0.004, pan: -0.15 };
+const bright: Instrument = { wave: 'brass', volume: 21, decay: 0.05, sustain: 0.55, attack: 2, release: 7, vibrato: 0.006, pan: -0.15 };
+const neon: Instrument = { wave: 'square', volume: 15, decay: 0.045, sustain: 0.5, attack: 2, release: 8, vibrato: 0.008, pan: -0.15 };
+const siren: Instrument = { wave: 'pulse', volume: 19, decay: 0.07, sustain: 0.45, attack: 1, release: 6, vibrato: 0.01, pan: -0.1 };
+const pad: Instrument = { wave: 'choir', volume: 7, decay: 0.004, sustain: 0.7, attack: 14, gate: 1, release: 14 };
+const pluck: Instrument = { wave: 'square', volume: 8, decay: 0.2, sustain: 0.1, gate: 0.8, pan: 0.45 };
+const glass: Instrument = { wave: 'bell', volume: 11, decay: 0.12, sustain: 0.1, gate: 1, release: 10, pan: 0.45 };
+const buzz: Instrument = { wave: 'saw', volume: 9, decay: 0.25, sustain: 0.1, gate: 0.7, pan: 0.4 };
+const BASS: Instrument = { wave: 'bass', volume: 25, decay: 0.07, sustain: 0.45, gate: 0.85 };
 
 export const SONGS = {
-  /** タイトル「静かの海」 */
+  /** タイトル「月は、だれのものか」 */
   title: {
-    bpm: 52, loop: true, toll: 4,
-    chords: 'FM7 CM7 Am7 G FM7 CM7 Dm7 Em7 FM7 G Am7 Am7',
+    bpm: 104, loop: true,
+    chords: 'Am FM7 C G Am FM7 Dm7 G FM7 G Em7 Am7 FM7 G Am7 Am7',
     lead: `
-      o5 e2. c4 | o4 g1 | o5 c2 e2 | o5 d2. r4 |
-      o5 a2. g4 | o5 e2. r4 | o5 f2 c2 | o4 b1 |
-      o5 c2 e2 | o5 g2 d2 | o5 e1 | r1`,
-    leadInst: bell, pad, glint: ['................', '........4.......', '................', '................'],
+      o5 e4. d c4 <a4 | o5 c4. <b a2 | o4 g4 >c4 e4 d c | o5 d2. r4 |
+      o5 e4. g a4 g4 | o5 e4. d c2 | o5 d4 f4 a4 g f | o5 g2. r4 |
+      o5 a4. g f e4 c | o5 b4. a g d4 g | o5 g4. e d <b4 >d | o5 e2. r4 |
+      o5 f4. e f a4 f | o5 g4. f g b4 g | o5 a1 | r1`,
+    leadInst: bell, echo: 0.4, pad, arp: ['0.1.2.1.3.1.2.1.'], arpInst: glass,
+    bass: ['0..0..0.0..0..1.'], drums: ['k.......c.......', 'k.....k.c.......'], hats: ['..h...h...h...h.'],
   },
-  /** 月面解放軍の番「地球の出」 */
+  /** 月面解放軍の番「月へ掘れ」 */
   liberation: {
-    bpm: 56, loop: true, toll: 4,
-    chords: 'CM7 G Em7 D CM7 G Am7 D Em7 CM7 G G',
+    bpm: 122, loop: true,
+    chords: 'G D Em7 CM7 G D CM7 D Em7 CM7 G D Em7 CM7 Am7 D',
     lead: `
-      o4 b2 >g2 | o5 d2. r4 | o4 g4 b4 >d2 | o4 a2. r4 |
-      o5 e2 g2 | o5 d2 <b2 | o5 c2 e2 | o5 d1 |
-      o5 g2 f+4 e4 | o5 e2. d4 | o4 b1 | r1`,
-    leadInst: flute, pad, glint: ['................', '........2.......'],
+      o5 d d r d e4 d4 | o5 d c+ r <a >d4 <a4 | o4 b b r >d e4 d4 | o5 c <b r g b2 |
+      o5 d d r d e4 d4 | o5 f+ e r d a4 f+4 | o5 g4. e c4 e4 | o5 d2. r4 |
+      o5 g4. g f+ e4 d | o5 e4. d c <g4. | o5 d4. d e d4 <b | o4 a2. r4 |
+      o5 g4. g a b4 g | o5 g4. e c e4 g | o5 a4 g e c4 e4 | o5 f+2 d2`,
+    leadInst: bright, echo: 0.3, pad, arp: ['0.2.3.2.0.2.3.2.'], arpInst: pluck,
+    bass: ['0..0..2.0..0.12.'], drums: ['k...c...k.k.c...', 'k...c...k.k.c...', 'k...c...k.k.c...', 'k...c...k.k.c.ss'], hats: ['h.o.h.o.h.o.h.o.'],
   },
-  /** テラ社軍の番「夜の側」 */
+  /** テラ社軍の番「青い管制塔」 */
   terra: {
-    bpm: 52, loop: true, toll: 2,
-    chords: 'Cm A-M7 Fm7 Gm Cm A-M7 D-M7 Gm Fm7 A-M7 Cm Cm',
+    bpm: 116, loop: true,
+    chords: 'Cm A- E- B- Cm A- Fm7 G A- B- Cm Cm A- B- G G',
     lead: `
-      o5 g2. e-4 | o5 c1 | o5 e-2 c2 | o4 b-2. r4 |
-      o5 g2 >c2 | o5 g2. r4 | o5 f2 a-2 | o5 d1 |
-      o5 c2 e-2 | o5 c2. <b-4 | o4 g1 | r1`,
-    leadInst: far, pad: { ...pad, volume: 9 }, glint: ['................'],
+      o5 c r c <b- >c4 e-4 | o5 e- r d c4. <a-4 | o4 b- r b- >c <b-4 g4 | o5 d4. c <b-2 |
+      o5 c r c <b- >c4 g4 | o5 a- r g e-4. c4 | o5 f4. e- c4 <a-4 | o4 b2. r4 |
+      o5 e-4. e- f e-4 c | o5 f4. f g f4 d | o5 g4. g b- g4 e- | o5 c2. r4 |
+      o5 a-4. g e- c4 e- | o5 b-4. a- f d4 f | o5 g2 f4 d4 | o4 b2 >d2`,
+    leadInst: neon, echo: 0.35, pad: { ...pad, volume: 6 }, arp: ['0120120120120121'], arpInst: buzz,
+    bass: ['0.2.0.2.0.2.0.2.'], drums: ['k...k...k...k...', 'k...k...k...k.t.'], hats: ['..h...h...h...h.', '..h...h...hh..h.'],
   },
-  /** 戦闘画面「音のない砲火」。数秒で終わるので、頭から脈を打つ。 */
+  /** 戦闘画面「赤い照準」。半音上の和音がせまり、低音が刻みつづける。 */
   battle: {
-    bpm: 72, loop: true, toll: 2,
-    chords: 'Am7 Am7 FM7 FM7 Dm7 Dm7 Em7 Em7',
-    lead: 'o5 e2. r4 | o5 g2 e2 | o5 c2. r4 | o5 e2 c2 | o5 d2. r4 | o5 f2 d2 | o4 b2. r4 | o4 g1',
-    leadInst: far, pad: { ...pad, attack: 30 }, glint: ['................'],
-    pulse: ['k.k.....k.k.....'],
+    bpm: 154, loop: true,
+    chords: 'Am Am B- B- Am Am F E',
+    lead: `
+      o5 e r r e r r d+ e | o5 e r r e g4 e4 | o5 f r r f r r e f | o5 f r r f b-4 f4 |
+      o5 a r r a r r g+ a | o5 a r r a >c4 <a4 | o5 a4. g f4 c4 | o5 g+2 b2`,
+    leadInst: siren, echo: 0.25, pad: { ...pad, attack: 6 }, arp: ['0120012001200120'], arpInst: buzz,
+    bass: ['0000000000000000', '0000000000001122'], drums: ['k..k..k.s..k..k.', 'k..k..k.s.k.tts.'], hats: ['hhhhhhhhhhhhhhhh'],
   },
   win: {
-    bpm: 66, loop: false, toll: 2,
-    chords: 'CM7 FM7 G CM7 CM7',
-    lead: 'o5 e4 g4 >c2 | o5 a2 >c2 | o5 b2 >d2 | o6 c1 | r1',
-    leadInst: bell, pad: { ...pad, attack: 40 }, glint: ['0...2...4...2...', '0...2...4...2...', '0...1...3...1...', '0...2...4...6...', '................'],
+    bpm: 132, loop: false,
+    chords: 'C FM7 G C C',
+    lead: 'o5 c c r c e4 g4 | o5 a4. g f a4 >c | o5 b4. a b >d4 <b | o6 c1 | r1',
+    leadInst: bright, echo: 0.3, pad, arp: ['0.1.2.1.3.1.2.1.', '0.1.2.1.4.1.2.1.', '0.1.2.1.3.1.2.1.', '0123456.........', REST], arpInst: glass,
+    bass: ['0..0..2.0..0.12.', '0..0..2.0..0.12.', '0..0..2.0..0.12.', '0-------........', REST],
+    drums: ['k...c...k.k.c...', 'k...c...k.k.c...', 'k...c...k.k.ssss', 'k...............', REST], hats: ['h.o.h.o.h.o.h.o.', 'h.o.h.o.h.o.h.o.', 'h.o.h.o.h.o.h.o.', 'o...............', REST],
   },
   lose: {
-    bpm: 54, loop: false, toll: 2,
+    bpm: 84, loop: false,
     chords: 'Dm7 FM7 Am Am',
-    lead: 'o5 f2 d2 | o5 c2 <a2 | o4 a1 | r1',
-    leadInst: bell, pad, glint: ['................'],
+    lead: 'o5 f4. e d4 <a4 | o5 c4. <b a4 g4 | o4 a1 | r1',
+    leadInst: bell, echo: 0.4, pad, arp: ['0.1.2.1.0.1.2.1.', '0.1.2.1.0.1.2.1.', '0.1.2.3.........', REST], arpInst: glass,
+    bass: ['0-------0-------', '0-------0-------', '0-----------....', REST], drums: [REST], hats: [REST],
   },
 } satisfies Record<string, Song>;
 export type SongName = keyof typeof SONGS;
 
-const HEART: Instrument = { wave: 'sine', volume: 15, decay: 0.07, sustain: 0, attack: 2, gate: 1 };
+const DRUM: Record<string, { inst: Instrument; hz: number; hzTo: number; length: number }> = {
+  k: { inst: { wave: 'sine', volume: 31, decay: 0.08, sustain: 0, gate: 1 }, hz: 165, hzTo: 40, length: 0.16 },
+  t: { inst: { wave: 'sine', volume: 27, decay: 0.07, sustain: 0, gate: 1, pan: 0.2 }, hz: 260, hzTo: 90, length: 0.2 },
+  s: { inst: { wave: 'noise', volume: 16, decay: 0.16, sustain: 0, gate: 1 }, hz: 15000, hzTo: 9000, length: 0.18 },
+  c: { inst: { wave: 'noise', volume: 14, decay: 0.2, sustain: 0, gate: 1, pan: 0.1 }, hz: 9000, hzTo: 7000, length: 0.16 },
+  h: { inst: { wave: 'noise', volume: 6, decay: 0.7, sustain: 0, gate: 1, pan: -0.3 }, hz: 31000, hzTo: 31000, length: 0.05 },
+  o: { inst: { wave: 'noise', volume: 6, decay: 0.25, sustain: 0, gate: 1, pan: -0.3 }, hz: 31000, hzTo: 31000, length: 0.12 },
+};
 
 export const secondsOf = (s: Song): number => (s.chords.split(' ').length * 4 * 60) / s.bpm;
 
@@ -95,49 +119,50 @@ export function* renderSong(s: Song): Generator<undefined, [Float32Array, Float3
   const out: [Float32Array, Float32Array] = [new Float32Array(size), new Float32Array(size)];
   const beat = 60 / s.bpm;
   const step = beat / 4;
-  const GAIN = 0.21;
+  const GAIN = 0.15;
 
   for (const t of parseMml(s.lead).tones) {
     const note = { at: t.beat * beat, length: t.beats * beat, hz: hzOf(t.midi) };
     addNote(out, s.leadInst, note, GAIN, s.loop);
-    yield;
-    // 左右に振れながら遠ざかるこだま
-    for (let k = 1; k <= 3; k++) {
-      addNote(out, { ...s.leadInst, pan: k % 2 ? 0.7 : -0.7 }, { ...note, at: note.at + step * 6 * k, volume: s.leadInst.volume * 0.42 ** k }, GAIN, s.loop);
+    // 付点8分ずつ遅れ、左右に振れながら遠ざかるこだま
+    for (let k = 1; k <= 2; k++) {
+      addNote(out, { ...s.leadInst, pan: k % 2 ? 0.7 : -0.7 }, { ...note, at: note.at + step * 3 * k, volume: s.leadInst.volume * s.echo ** k }, GAIN, s.loop);
     }
     yield;
   }
   const chords = s.chords.split(' ');
   for (let bar = 0; bar < chords.length; bar++) {
     const tones = chordTones(chords[bar]);
-    const at = bar * 4 * beat;
-    const length = 4 * beat;
-    const root = tones[0] > 7 ? tones[0] - 12 : tones[0];
-    addNote(out, drone, { at, length, hz: hzOf(36 + root) }, GAIN, s.loop);
-    yield;
-    if (s.toll && bar % s.toll === 0) addNote(out, TOLL, { at, length, hz: hzOf(48 + root) }, GAIN, s.loop);
     // 3度と、7度（なければ5度）を、真ん中のドの近くに置く
     for (const [i, tone] of [tones[1], tones[3] ?? tones[2]].entries()) {
-      addNote(out, { ...s.pad, pan: i ? 0.45 : -0.45 }, { at, length, hz: hzOf(55 + ((tone + 5) % 12)) }, GAIN, s.loop);
-      yield;
+      addNote(out, { ...s.pad, pan: i ? 0.45 : -0.45 }, { at: bar * 4 * beat, length: 4 * beat, hz: hzOf(55 + ((tone + 5) % 12)) }, GAIN, s.loop);
     }
-    const each = (line: readonly string[], f: (ch: string, when: number) => void) => {
-      [...line[bar % line.length]].forEach((ch, i) => { if (ch !== '.') f(ch, at + i * step); });
+    yield;
+    const each = (line: readonly string[], f: (ch: string, at: number, length: number) => void) => {
+      const p = line[bar % line.length];
+      for (let i = 0; i < 16; i++) {
+        if (p[i] === '.' || p[i] === '-') continue;
+        let n = 1;
+        while (p[i + n] === '-') n++;
+        f(p[i], (bar * 16 + i) * step, n * step);
+      }
     };
-    each(s.glint, (ch, when) => {
+    each(s.arp, (ch, at, length) => {
       const k = Number(ch);
-      addNote(out, glass, { at: when, length: step * 2, hz: hzOf(72 + tones[k % tones.length] + 12 * Math.floor(k / tones.length)) }, GAIN, s.loop);
+      addNote(out, s.arpInst, { at, length, hz: hzOf(60 + tones[k % tones.length] + 12 * Math.floor(k / tones.length)) }, GAIN, s.loop);
     });
-    each(s.pulse ?? [''], (_, when) => addNote(out, HEART, { at: when, length: 0.35, hz: 62, hzTo: 44 }, GAIN, s.loop));
+    each(s.bass, (ch, at, length) => {
+      const root = tones[0] > 7 ? tones[0] - 12 : tones[0];
+      addNote(out, BASS, { at, length, hz: hzOf(36 + root + [0, 7, 12][Number(ch)]) }, GAIN * 1.1, s.loop);
+    });
+    yield;
+    for (const line of [s.drums, s.hats]) each(line, (ch, at) => {
+      const d = DRUM[ch];
+      addNote(out, d.inst, { at, length: d.length, hz: d.hz, hzTo: d.hzTo }, GAIN * 1.2, s.loop);
+    });
     yield;
   }
-  // 段のある波形の角をやわらげる。ループの継ぎ目が鳴らないよう、終わりの値から始める
-  for (const side of out) {
-    let y = s.loop ? side[size - 1] : 0;
-    for (let i = 0; i < size; i++) side[i] = y += (side[i] - y) * 0.4;
-    // くり返さない曲は、終わりの3秒で消えていく
-    if (!s.loop) for (let i = 1, n = RATE * 3; i <= n; i++) side[size - i] *= i / n;
-    yield;
-  }
+  // くり返さない曲は、終わりの1.5秒で消えていく
+  if (!s.loop) for (const side of out) for (let i = 1, n = RATE * 1.5; i <= n; i++) side[size - i] *= i / n;
   return out;
 }
