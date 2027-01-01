@@ -18,8 +18,8 @@ const SHARED: Record<'s' | 'y' | 'r', readonly Color[]> = {
   r: ['710', '710', '710', '710', '710'],
 };
 const BODY: readonly [readonly Color[], readonly Color[]] = [
-  ['310', '520', '640', '751', '774'],
   ['012', '123', '245', '456', '677'],
+  ['010', '120', '241', '452', '674'],
 ];
 const GLASS: readonly [readonly Color[], readonly Color[]] = [
   ['134', '134', '134', '367', '367'],

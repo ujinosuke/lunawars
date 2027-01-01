@@ -6,8 +6,8 @@ import { OUTLINE, paletteOf, type Pixels } from './painter';
 /** 陣営を表す色の暗・中・明。建物や文字に使う。 */
 export type SideColors = Record<'d' | 'm' | 'l', Color>;
 export const SIDE_COLORS: readonly [SideColors, SideColors] = [
-  { d: '520', m: '740', l: '762' },
   { d: '124', m: '357', l: '677' },
+  { d: '130', m: '251', l: '573' },
 ];
 
 const darken = (c: Color): Color => [...c].map((d) => Math.floor(Number(d) / 2)).join('');
