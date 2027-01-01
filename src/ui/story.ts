@@ -11,7 +11,7 @@ const SKIP = { x: 208, w: 44, h: 14 };
 /** 1文字を出す時間。 */
 const CHAR_MS = 28;
 const FACE = 48;
-const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0, sena: 0, law: 1 };
+const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0, sena: 0, law: 1, vega: 1 };
 
 /** 話し手の顔。宇宙服のヘルメットごしに描く。 */
 function face(who: CastId): HTMLCanvasElement {
@@ -39,6 +39,13 @@ function face(who: CastId): HTMLCanvasElement {
     p.box('s', 9, 11, 30, 3, 1).disc('g', 18, 12, 5, 3, 4).disc('g', 30, 12, 5, 3, 4);
     p.box('s', 18, 23, 3, 4, 0, false).box('s', 27, 23, 3, 4, 0, false).px('s', 1, 21, 31, 22, 32, 23, 32, 24, 32, 25, 32, 26, 31);
     p.poly('r', [12, 36, 36, 36, 34, 42, 14, 42]).poly('r', [30, 40, 36, 40, 39, 47, 33, 47]);
+  } else if (who === 'vega') {
+    // つばのある将校の帽子と、片目の照準器
+    p.poly('b', [1, 47, 6, 37, 42, 37, 47, 47]).box('y', 5, 40, 9, 2, 2, false).box('y', 34, 40, 9, 2, 2, false);
+    p.box('s', 13, 17, 22, 20, 4).poly('s', [13, 30, 35, 30, 30, 38, 18, 38], 3);
+    p.poly('b', [7, 14, 12, 3, 36, 3, 41, 14], 2).box('b', 9, 13, 30, 4, 0).disc('y', 24, 9, 3);
+    p.box('s', 17, 22, 5, 2, 0, false).disc('s', 30, 23, 5, 1).disc('g', 30, 23, 3, 2);
+    p.box('s', 20, 32, 8, 1, 0, false).px('s', 1, 15, 26, 16, 27, 17, 28);
   } else {
     // 角ばった軍用ヘルメットと、細い赤の目
     p.poly('b', [2, 47, 7, 36, 41, 36, 46, 47]).box('y', 7, 40, 7, 2, 2, false).box('y', 7, 43, 7, 2, 2, false);
@@ -67,7 +74,7 @@ export class Story {
   private portrait: HTMLCanvasElement | null = null;
 
   /** heading は左上に出す見出し。 */
-  constructor(private readonly heading: string, private readonly pages: readonly StoryPage[], private readonly done: () => void) {
+  constructor(private readonly heading: string, private readonly pages: readonly StoryPage[], private readonly done: () => void, private readonly farSide = false) {
     this.open();
   }
 
@@ -75,7 +82,7 @@ export class Story {
     const page = this.pages[this.index];
     const side: Side = page.who ? SIDE_OF[page.who] : 0;
     this.start = null;
-    this.back = backdrop(page.place, SCREEN_W, BOX.y, SCREEN_W / 2, side, side);
+    this.back = backdrop(page.place, SCREEN_W, BOX.y, SCREEN_W / 2, side, side, this.farSide);
     this.portrait = page.who ? face(page.who) : null;
   }
 

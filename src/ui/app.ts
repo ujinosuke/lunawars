@@ -510,7 +510,7 @@ export class App {
     this.undo = null;
     const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
     const battle = events.find((e) => e.type === 'battle')!;
-    const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left);
+    const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left, this.stage?.farSide);
     this.sound.setBattle(true);
     this.play(scene.ms, true, (ctx, t) => scene.draw(ctx, t), () => {
       this.sound.setBattle(false);
@@ -667,14 +667,14 @@ export class App {
         run: () => { if (open) this.confirmStart(() => this.playStage(i), () => this.openStageMenu()); },
       };
     }), close, { x: 40, y: 104 });
-    this.menu.index = Math.min(nextUp, STAGES.length - 1);
+    this.menu.select(Math.min(nextUp, STAGES.length - 1));
   }
 
   /** 戦う前の物語を見せてから、面を始める。 */
   private playStage(i: number): void {
     const { before, map } = STAGES[i];
     this.sound.bgm('title');
-    this.tell(`第${i + 1}面 ${map.name}`, before, () => this.startStage(map));
+    this.tell(STAGES[i], before, () => this.startStage(map));
   }
 
   private startStage(map: MapDef): void {
@@ -682,20 +682,20 @@ export class App {
     this.startGame(map);
   }
 
-  private tell(heading: string, pages: readonly StoryPage[], done: () => void): void {
+  private tell(stage: Stage, pages: readonly StoryPage[], done: () => void): void {
     this.menu = null;
     this.scene = 'story';
-    this.story = new Story(heading, pages, () => {
+    this.story = new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, () => {
       this.story = null;
       done();
-    });
+    }, stage.farSide);
   }
 
   /** 勝ったあとの物語を見せ、次の面へ進むかを尋ねる。 */
   private finishStage(stage: Stage): void {
     const i = STAGES.indexOf(stage);
     this.toTitle();
-    this.tell(`第${i + 1}面 ${stage.map.name}`, stage.after, () => {
+    this.tell(stage, stage.after, () => {
       this.scene = 'title';
       const close = () => { this.menu = null; };
       const next = STAGES[i + 1];

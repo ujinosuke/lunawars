@@ -6,8 +6,8 @@ import { SIDE_COLORS } from './sprites';
 /** 地平線の高さ。 */
 export const SKY = 46;
 
-/** 戦闘画面の背景。右の軍の空には地球が浮かぶ。cx は止まったときの画面の中央、owner は司令塔や工場の持ち主。 */
-export function backdrop(t: TerrainId, w: number, h: number, cx: number, side: Side, owner: Side | null): HTMLCanvasElement {
+/** 戦闘画面の背景。右の軍の空には地球が浮かぶ。cx は止まったときの画面の中央、owner は司令塔や工場の持ち主。farSide は地球の見えない月の裏側。 */
+export function backdrop(t: TerrainId, w: number, h: number, cx: number, side: Side, owner: Side | null, farSide = false): HTMLCanvasElement {
   const ctx = makeCanvas(w, h);
   const plot = (x: number, y: number, c: Color): void => {
     ctx.fillStyle = css(c);
@@ -24,7 +24,7 @@ export function backdrop(t: TerrainId, w: number, h: number, cx: number, side: S
     const n = noise(i, side, 61);
     plot(noise(i, side, 62) * w, noise(i, side, 63) * (SKY - 4), n > 0.85 ? '777' : n > 0.45 ? '446' : '224');
   }
-  if (side === 1) earth(plot, cx + 42, 15, 11);
+  if (side === 1 && !farSide) earth(plot, cx + 42, 15, 11);
 
   // 遠くの稜線。左上から日が当たる
   const ridge = (base: number, amp: number, salt: number, lit: Color, body: Color, shade: Color): void => {
