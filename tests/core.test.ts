@@ -270,7 +270,7 @@ describe('工場', () => {
   const F = { '4,4': 'F' };
   const stock = (...units: UnitTypeId[]) => [{ c: 4, r: 4, units }];
 
-  it('歩兵は中立工場を占領して★4を得る。中の部隊はその番から、歩兵は次の番から発進できる', () => {
+  it('歩兵は中立工場を占領して★4を得る。中の部隊はその番から、歩兵は次の番から配置できる', () => {
     const before = edit(setup([[0, 'infantry', 4, 5, 3], [1, 'tank', 8, 0]], F, stock('tank', 'fighter')), 0, { exp: 1 });
     const out = apply(before, move(0, 4, 4));
     expect(out.events.map((e) => e.type)).toEqual(['moved', 'factoryCaptured']);
@@ -295,20 +295,30 @@ describe('工場', () => {
     const r = reach(setup([[0, 'tank', 4, 5]], { ...wall, '4,4': 'F' }), 0);
     expect([r.has('4,4'), r.has('4,3')]).toEqual([false, true]);
   });
-  it('自軍工場に入ると全回復し、次の番まで発進できない。★は残る', () => {
+  it('自軍工場に入ると全回復し、次の番まで配置できない。★は残る', () => {
     let s = edit(setup([[0, 'tank', 4, 5, 2], [1, 'tank', 8, 0]], { '4,4': 'a' }), 0, { exp: 3 });
     s = act(s, move(0, 4, 4));
     expect(getUnit(s, 0)).toMatchObject({ count: 8, exp: 3 });
     expect(() => apply(s, move(0, 4, 3))).toThrow();
     expect(getUnit(act(s, END, END, move(0, 4, 3)), 0).pos).toEqual({ c: 4, r: 3 });
   });
-  it('発進した部隊は隣の敵を攻撃できるが、間接攻撃はできない', () => {
-    const s = setup([[1, 'tank', 4, 2]], { '4,4': 'a' }, stock('tank', 'artillery'));
-    expect(attackTargets(act(s, move(1, 4, 3)), getUnit(act(s, move(1, 4, 3)), 1))).toHaveLength(1);
-    const t = act(s, move(2, 4, 5));
-    expect(attackTargets(t, getUnit(t, 2))).toHaveLength(0);
+  it('工場の隣の、入れる地形にだけ配置でき、次の番まで何もできない', () => {
+    const tiles = { '4,4': 'a', '4,3': 'M', '4,5': 'w', '3,4': 'h', '5,4': 'F' };
+    const s = setup([[1, 'tank', 5, 2], [0, 'tank', 3, 3]], tiles, stock('tank', 'fortress', 'infantry', 'mine', 'buggy'));
+    const at = (id: number) => [...reach(s, id).keys()].sort();
+    expect(at(2)).toEqual(['3,4', '4,5', '5,3']);
+    expect(at(3)).toEqual(['3,4', '5,3']); // 移動力2では荒地に入れない
+    expect(at(4)).toEqual(['3,4', '4,3', '4,5', '5,3']);
+    expect(at(5)).toEqual(['5,3']); // 設置兵器は道路・橋・平地だけ
+    const t = act(s, move(6, 5, 3));
+    expect(attackTargets(s, { ...getUnit(t, 6), finished: false })).toHaveLength(1);
+    expect(attackTargets(t, getUnit(t, 6))).toHaveLength(0);
+    expect(() => apply(t, move(6, 6, 3))).toThrow();
+    const next = act(t, END, END);
+    expect(attackTargets(next, getUnit(next, 6))).toHaveLength(1);
+    expect(reach(next, 6).size).toBeGreaterThan(0);
   });
-  it('敵の工場や中立工場からは発進できない', () => {
+  it('敵の工場や中立工場からは配置できない', () => {
     for (const ch of ['F', 'b']) {
       const s = setup([[0, 'tank', 0, 1]], { '4,4': ch }, stock('tank'));
       expect(() => apply(s, move(1, 4, 3))).toThrow();

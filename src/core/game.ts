@@ -6,7 +6,7 @@ import { nextRandom } from './rng';
 import { defOf, factoryAt, forces, getUnit, TURN_LIMIT, unitAt, type Factory, type GameState, type Result, type Unit } from './state';
 
 export type Action =
-  /** 工場からの発進、輸送ユニットへの搭載、工場への格納と占領も、行き先で決まる移動として扱う。 */
+  /** 工場からの配置、輸送ユニットへの搭載、工場への格納と占領も、行き先で決まる移動として扱う。 */
   | { type: 'move'; unit: number; to: Hex }
   /** unit は輸送ユニット。積荷を隣へ降ろす。 */
   | { type: 'unload'; unit: number; to: Hex }
@@ -48,7 +48,7 @@ const rested = (u: Unit): Unit => ({
   ...u, spent: 0, moved: false, attacked: false, finished: false, cargo: u.cargo && rested(u.cargo),
 });
 
-/** 格納すると全回復し、次の自軍フェイズまで発進できない。積荷は別の部隊として並べる。 */
+/** 格納すると全回復し、次の自軍フェイズまで配置できない。積荷は別の部隊として並べる。 */
 const stored = (u: Unit): Unit[] => [
   { ...u, count: MAX_COUNT, finished: true, cargo: null },
   ...(u.cargo ? stored({ ...u.cargo, pos: u.pos }) : []),
@@ -69,7 +69,8 @@ function step(s: GameState, action: Action): Outcome {
       if (!canMove(s, u)) throw new Error('このユニットは移動できない');
       const r = reachable(s, u).get(hexKey(action.to));
       if (!r) throw new Error('そこへは移動できない');
-      const moved: Unit = { ...u, pos: r.hex, spent: u.spent + r.cost, moved: true, finished: u.attacked };
+      const launched = factoryAt(s, u.pos) !== undefined; // 工場から配置した部隊は、次の番まで何もできない
+      const moved: Unit = { ...u, pos: r.hex, spent: u.spent + r.cost, moved: true, finished: u.attacked || launched };
       return arrive(remove(s, u.id), moved, [{ type: 'moved', unit: moved, path: r.path }]);
     }
 
@@ -142,7 +143,7 @@ function arrive(s: GameState, u: Unit, events: GameEvent[]): Outcome {
       return { state: put({ ...factory, units: [...factory.units, ...stored(u)] }), events: [...events, { type: 'stored', unit: u }] };
     }
     const unit = addExp(u, 4);
-    // 中にいた部隊はこのフェイズからすぐ発進できる。占領した歩兵は格納されて行動を終える
+    // 中にいた部隊はこのフェイズからすぐ配置できる。占領した歩兵は格納されて行動を終える
     const gained = factory.units.map((x) => rested({ ...x, side: u.side }));
     const state = put({ ...factory, owner: u.side, units: [...gained, ...stored(unit)] });
     return { state: { ...state, result: annihilation(state) }, events: [...events, { type: 'factoryCaptured', unit, gained }] };

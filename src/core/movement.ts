@@ -45,16 +45,33 @@ function canStop(s: GameState, u: Unit, h: Hex): boolean {
 }
 
 /**
+ * 工場の中の u を配置できるヘックス。工場の隣で、u が入れる空いた地形か、u を積める輸送ユニットの上。
+ * 設置兵器は、輸送ユニットから降ろせる地形にだけ置ける。
+ */
+function launchHexes(s: GameState, u: Unit): Hex[] {
+  const { move, moveClass } = defOf(u);
+  return neighbors(u.pos).filter((h) => {
+    if (!inMap(s, h)) return false;
+    const other = unitAt(s, h);
+    if (other) return canCarry(other, u);
+    if (factoryAt(s, h) || sameHex(h, s.camps[1 - u.side])) return false;
+    const terrain = TERRAIN[terrainAt(s, h)];
+    if (moveClass === 'fixed') return terrain.unload === true;
+    const c = terrain.cost[moveClass];
+    return c === ALL || (c !== null && c <= move);
+  });
+}
+
+/**
  * 止まれるヘックスの一覧（今いる場所は含まない）。手番やユニットの行動済みは見ない。
+ * 工場の中の部隊なら、配置できるヘックスの一覧になる。
  * 敵 ZOC に入ったらそこで停止する。味方は通り抜けられるが、重なって止まれない。
  */
 export function reachable(s: GameState, u: Unit, budget = defOf(u).move - u.spent): Map<string, Reach> {
-  const moveClass = defOf(u).moveClass;
-  if (moveClass === 'fixed') {
-    // 設置兵器は、工場から隣の輸送ユニットへ積み込むときだけ動かせる
-    const next = factoryAt(s, u.pos) ? neighbors(u.pos).filter((h) => unitAt(s, h) && canStop(s, u, h)) : [];
-    return new Map(next.map((hex) => [hexKey(hex), { hex, cost: 0, path: [u.pos, hex] }]));
+  if (factoryAt(s, u.pos)) {
+    return new Map(launchHexes(s, u).map((hex) => [hexKey(hex), { hex, cost: 0, path: [u.pos, hex] }]));
   }
+  const moveClass = defOf(u).moveClass;
   const best = new Map<string, Reach>([[hexKey(u.pos), { hex: u.pos, cost: 0, path: [u.pos] }]]);
   const open: Reach[] = [...best.values()];
   while (open.length > 0) {

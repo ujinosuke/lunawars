@@ -205,8 +205,8 @@ export class App {
     const mine = f.owner === this.state.side;
     const can = (u: Unit) => mine && this.canGo(u);
     const note = f.units.length === 0 ? '格納中の部隊はない'
-      : f.units.some(can) ? '発進させる部隊を選ぶ'
-        : mine ? '今は発進できる部隊がない' : '歩兵で占領すると、中の部隊が手に入る';
+      : f.units.some(can) ? '工場の隣に配置する部隊を選ぶ'
+        : mine ? '今は配置できる部隊がない' : '歩兵で占領すると、中の部隊が手に入る';
     this.menu = new Menu([owner, note], [
       ...f.units.map((u): MenuItem => {
         const d = defOf(u);
@@ -293,7 +293,7 @@ export class App {
     const close = () => { this.menu = null; };
     const names = gained.map((u) => defOf(u).names[this.state.side]);
     const rows = Array.from({ length: Math.ceil(names.length / 3) }, (_, i) => names.slice(i * 3, i * 3 + 3).join('、'));
-    this.menu = new Menu(['工場を占領した！', ...(rows.length > 0 ? ['今すぐ発進できる部隊:', ...rows] : []), '占領した歩兵は格納され、★+4'], [
+    this.menu = new Menu(['工場を占領した！', ...(rows.length > 0 ? ['今すぐ配置できる部隊:', ...rows] : []), '占領した歩兵は格納され、★+4'], [
       ...(gained.length > 0 ? [{ label: '工場を開く', run: () => this.openFactory(factoryAt(this.state, at)!) }] : []),
       { label: '閉じる', run: close },
     ], close);
@@ -442,8 +442,8 @@ export class App {
       ['工場と輸送',
         '歩兵系は工場を占領でき、中の部隊も得る',
         '自軍の工場に入ると格納され、全回復する',
-        '占領で得た部隊は、その番に発進できる',
-        '格納した部隊は、次の番から発進できる',
+        '配置できるのは工場の隣だけ。その番は終了',
+        '占領で得た部隊はその番、他は次の番から',
         '味方の輸送車か輸送機に重なると搭載',
         '輸送車は歩兵系・地雷・固定砲だけを運ぶ',
         '降ろせるのは次の番から。隣の道路・橋・',
@@ -452,7 +452,7 @@ export class App {
         '地雷と固定砲は、一度置くと動かせない'],
       ['操作',
         '部隊を選ぶ → 行き先か赤い敵を選ぶ',
-        '工場を選ぶ → 発進させる部隊を選ぶ',
+        '工場を選ぶ → 部隊と配置する場所を選ぶ',
         '決定: 左クリック / Z・Enter',
         '取消: 右クリック / X・Esc',
         '矢印: カーソル  N: 次の部隊  E: 終了'],
@@ -628,6 +628,7 @@ export class App {
     if (this.menu || this.anim) return '';
     const sel = this.selection;
     if (sel) {
+      if (factoryAt(this.state, sel.unit.pos)) return '配置する場所を選ぶ  右/X:取消';
       if (sel.unloading) return '降ろす場所を選ぶ  右/X:取消';
       if (sel.unit.attacked) return '残りの移動力で動けます  右/X:動かない';
       if (sel.targets.length > 0 && sel.reach.size > 0) return '行き先か、赤い敵を選ぶ  右/X:取消';
