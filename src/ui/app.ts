@@ -11,7 +11,7 @@ import type { Sfx } from '../audio/sfx';
 import { Sound } from '../audio/sound';
 import { ART_W } from './art';
 import { BattleScene, type Cue } from './battle';
-import { css, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { css, expText, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
 import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
@@ -51,7 +51,7 @@ interface Anim {
 /** タイトルの地平線に並べる部隊。 */
 const PARADE: readonly UnitTypeId[] = ['tank', 'heavyInfantry', 'buggy', 'fortress', 'artillery', 'airlifter'];
 
-const exp = (u: Unit): string => (u.exp > 0 ? `★${u.exp}` : '');
+const exp = (u: Unit): string => expText(u.exp);
 
 const rangeText = (w: Weapon): string => (w.range[0] === w.range[1] ? `${w.range[1]}` : `${w.range[0]}-${w.range[1]}`);
 

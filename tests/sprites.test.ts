@@ -5,6 +5,7 @@ import { TERRAIN } from '../src/data/terrain';
 import { SIDE_NAMES, UNITS, type UnitTypeId } from '../src/data/units';
 import { drawIcon, drawUnit } from '../src/ui/art';
 import { OUTLINE, paletteOf } from '../src/ui/painter';
+import { expText, MAX_MARK, textWidth } from '../src/ui/gfx';
 import { HEX_H, inset } from '../src/ui/tiles';
 
 describe('画面の素材', () => {
@@ -23,6 +24,10 @@ describe('画面の素材', () => {
     const all = [...MAPS.map((m) => m.name), ...SIDE_NAMES, ...Object.values(TERRAIN).map((t) => t.name),
       ...Object.values(UNITS).flatMap((u) => [u.kind, u.name])].join('');
     for (const ch of all) expect(font.chars).toContain(ch);
+  });
+  it('★8のときだけ max が付く', () => {
+    expect([0, 7, 8].map(expText)).toEqual(['', '★7', `★8${MAX_MARK}`]);
+    expect(textWidth(expText(8))).toBeGreaterThan(textWidth(expText(7)));
   });
   it('ヘックスの絵は隣の列とすき間なく並ぶ', () => {
     for (let y = 0; y < HEX_H; y++) expect(inset(y) + inset((y + 10) % HEX_H)).toBe(6);
