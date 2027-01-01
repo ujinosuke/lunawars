@@ -85,6 +85,8 @@ export class App {
   /** 敵や行動済みユニットの移動範囲を眺めているとき。 */
   private inspect: Selection | null = null;
   private menu: Menu | null = null;
+  /** 攻撃の予想の小窓と、その相手の場所。 */
+  private forecast: { menu: Menu; target: Hex } | null = null;
   private anim: Anim | null = null;
   /** アニメーション中に地図から隠すユニット。 */
   private hidden = -1;
@@ -184,6 +186,7 @@ export class App {
     this.pointerMove(x, y, touch);
     if (this.menu) {
       if (this.menu.itemAt(x, y) >= 0) this.runItem();
+      else if (this.onTarget(x, y)) { this.menu.select(0); this.runItem(); }
       else this.menu.scroll(this.menu.arrowAt(x, y));
       return;
     }
@@ -238,6 +241,12 @@ export class App {
       case 'next': return this.nextUnit();
       case 'end': return this.confirmEndPhase();
     }
+  }
+
+  /** 攻撃の予想を出している間に、その相手の上か。小窓に隠れた所は含まない。 */
+  private onTarget(x: number, y: number): boolean {
+    const h = this.hexAtScreen(x, y);
+    return Boolean(this.forecast && this.menu === this.forecast.menu && !this.menu.contains(x, y) && h && sameHex(h, this.forecast.target));
   }
 
   private runItem(): void {
@@ -510,15 +519,18 @@ export class App {
     this.clearSelection();
     this.moveCursor(d.pos);
     const close = () => { this.menu = null; };
-    this.menu = new Menu([
+    const top = hexY(d.pos) - this.camera.y + VIEW.y;
+    const menu = new Menu([
       `${name(a)}  対  ${name(d)}`,
       `自軍 攻${m.attacker.attack} 防${m.attacker.defense}  ${a.count}機 → およそ${aLeft}機`,
       `敵軍 攻${m.defender.attack} 防${m.defender.defense}  ${d.count}機 → およそ${dLeft}機`,
-      ...notes,
+      ...(notes.length > 0 ? [notes.join(' ')] : []), // 1行にまとめ、小窓が相手に重ならない高さに抑える
     ], [
       { label: '攻撃する', run: () => { close(); this.attack(a, d); } },
       { label: 'やめる', run: close },
-    ], close, { x: (SCREEN_W - 190) / 2, y: hexY(d.pos) - this.camera.y + VIEW.y > 100 ? 18 : 108 });
+    ], close, (_, h) => ({ x: (SCREEN_W - 190) / 2, y: top - h - 3 >= 2 ? Math.max(2, Math.min(18, top - h - 3)) : Math.max(108, top + HEX_H + 3) }));
+    this.menu = menu;
+    this.forecast = { menu, target: d.pos };
   }
 
   private attack(a: Unit, d: Unit): void {
@@ -743,19 +755,16 @@ export class App {
     this.show(new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, done));
   }
 
-  /** 勝ったあとの物語があれば見せ、次の面へ進むかを尋ねる。 */
+  /** 次の面へそのまま進む。最後の面なら、結末を見せてタイトルで締めくくる。 */
   private finishStage(stage: Stage): void {
     const i = STAGES.indexOf(stage);
     this.toTitle();
+    // 別の端末の続きが残っているときだけ、消してよいかを尋ねる
+    if (i + 1 < STAGES.length) return this.confirmStart(() => this.playStage(i + 1), () => { this.menu = null; });
     const finish = (): void => {
       this.scene = 'title';
       const close = () => { this.menu = null; };
-      const next = STAGES[i + 1];
-      const ask = () => { this.menu = new Menu(next ? [`第${i + 1}面 クリア！`] : ['月の戦い 完', '遊んでくれて、ありがとう！', '勝った面は、いつでも遊び直せます'], [
-        ...(next ? [{ label: '次の面へ', detail: next.map.name, run: () => this.confirmStart(() => this.playStage(i + 1), ask) }] : []),
-        { label: 'タイトルへ', run: close },
-      ], close, { x: 40, y: 112 }); };
-      ask();
+      this.menu = new Menu(['月の戦い 完', '遊んでくれて、ありがとう！', '勝った面は、いつでも遊び直せます'], [{ label: 'タイトルへ', run: close }], close, { x: 40, y: 112 });
     };
     if (stage.after) this.tell(stage, stage.after, finish);
     else finish();
@@ -1122,6 +1131,7 @@ export class App {
 
   private hint(u: Unit | undefined): string {
     if (this.aiTurn) return '敵の番です  クリック/Z: 早送り';
+    if (this.menu && this.menu === this.forecast?.menu) return `敵をもう一度${TOUCH ? 'タップ' : 'クリック'}しても攻撃`;
     if (this.menu || this.anim) return '';
     const sel = this.selection;
     if (sel) {
