@@ -109,10 +109,10 @@ export function backdrop(t: TerrainId, w: number, h: number, cx: number, side: S
   return ctx.canvas;
 }
 
-type Plot = (x: number, y: number, c: Color) => void;
+export type Plot = (x: number, y: number, c: Color) => void;
 type Box = (c: Color, x: number, y: number, w: number, h: number) => void;
 
-function earth(plot: Plot, cx: number, cy: number, r: number): void {
+export function earth(plot: Plot, cx: number, cy: number, r: number): void {
   for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
     if (Math.hypot(x, y) > r + 0.2) continue;
     const night = Math.hypot(x + 6, y + 4) > r + 2;

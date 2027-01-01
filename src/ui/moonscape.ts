@@ -7,7 +7,7 @@ const HORIZON = 158;
 const BASE = 172;
 
 /** 4×4 の網目。少ない灰色で、なめらかな明暗に見せる。 */
-const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+export const DITHER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const gray = (v: number, x: number, y: number): Color => {
   const n = Math.max(0, Math.min(7, Math.floor(v + DITHER[(y & 3) * 4 + (x & 3)] / 16)));
   return `${n}${n}${n}`;

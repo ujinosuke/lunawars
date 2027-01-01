@@ -11,7 +11,7 @@ const SKIP = { x: 208, w: 44, h: 14 };
 /** 1文字を出す時間。 */
 const CHAR_MS = 28;
 const FACE = 48;
-const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0, sena: 0, law: 1, vega: 1 };
+const SIDE_OF: Record<CastId, Side> = { minato: 0, gen: 0 };
 
 /** 話し手の顔。宇宙服のヘルメットごしに描く。 */
 function face(who: CastId): HTMLCanvasElement {
@@ -25,33 +25,13 @@ function face(who: CastId): HTMLCanvasElement {
     p.box('s', 15, 19, 5, 5, 0, false).box('s', 28, 19, 5, 5, 0, false).px('s', 4, 16, 20, 29, 20);
     p.box('s', 20, 29, 8, 1, 0, false);
     p.box('s', 5, 17, 5, 10, 3).bar('s', 8, 27, 17, 33, 2, 3);
-  } else if (who === 'gen') {
+  } else {
     // 作業帽とゴーグル、ひげ
     p.poly('b', [3, 47, 8, 38, 40, 38, 45, 47]).hazard(20, 41, 8, 6);
     p.box('b', 11, 15, 26, 22, 4).poly('s', [10, 29, 38, 29, 35, 40, 24, 43, 13, 40], 3);
     p.box('s', 19, 33, 10, 2, 0, false);
     p.disc('g', 18, 23, 5.5, 3).disc('g', 30, 23, 5.5, 3).box('s', 23, 22, 2, 2, 1);
     p.poly('b', [9, 17, 12, 6, 36, 6, 39, 17], 2).box('b', 6, 15, 36, 4, 1).disc('y', 24, 10, 3);
-  } else if (who === 'sena') {
-    // 飛行帽と額のゴーグル、首に巻いた布
-    p.poly('b', [5, 47, 11, 38, 37, 38, 43, 47]).box('s', 14, 16, 20, 20, 4);
-    p.poly('b', [9, 34, 9, 15, 15, 6, 33, 6, 39, 15, 39, 34, 33, 36, 33, 19, 15, 19, 15, 36], 1);
-    p.box('s', 9, 11, 30, 3, 1).disc('g', 18, 12, 5, 3, 4).disc('g', 30, 12, 5, 3, 4);
-    p.box('s', 18, 23, 3, 4, 0, false).box('s', 27, 23, 3, 4, 0, false).px('s', 1, 21, 31, 22, 32, 23, 32, 24, 32, 25, 32, 26, 31);
-    p.poly('r', [12, 36, 36, 36, 34, 42, 14, 42]).poly('r', [30, 40, 36, 40, 39, 47, 33, 47]);
-  } else if (who === 'vega') {
-    // つばのある将校の帽子と、片目の照準器
-    p.poly('b', [1, 47, 6, 37, 42, 37, 47, 47]).box('y', 5, 40, 9, 2, 2, false).box('y', 34, 40, 9, 2, 2, false);
-    p.box('s', 13, 17, 22, 20, 4).poly('s', [13, 30, 35, 30, 30, 38, 18, 38], 3);
-    p.poly('b', [7, 14, 12, 3, 36, 3, 41, 14], 2).box('b', 9, 13, 30, 4, 0).disc('y', 24, 9, 3);
-    p.box('s', 17, 22, 5, 2, 0, false).disc('s', 30, 23, 5, 1).disc('g', 30, 23, 3, 2);
-    p.box('s', 20, 32, 8, 1, 0, false).px('s', 1, 15, 26, 16, 27, 17, 28);
-  } else {
-    // 角ばった軍用ヘルメットと、細い赤の目
-    p.poly('b', [2, 47, 7, 36, 41, 36, 46, 47]).box('y', 7, 40, 7, 2, 2, false).box('y', 7, 43, 7, 2, 2, false);
-    p.poly('b', [9, 36, 8, 14, 15, 5, 33, 5, 40, 14, 39, 36, 30, 41, 18, 41], 2);
-    p.poly('s', [11, 17, 37, 17, 35, 27, 24, 30, 13, 27], 0).box('g', 14, 20, 20, 3, 3, false);
-    p.box('s', 20, 33, 8, 1, 1, false).box('s', 20, 36, 8, 1, 1, false).box('s', 22, 1, 4, 9, 3);
   }
   const { data } = p.finish();
   const ctx = makeCanvas(FACE, FACE);
@@ -74,7 +54,7 @@ export class Story {
   private portrait: HTMLCanvasElement | null = null;
 
   /** heading は左上に出す見出し。 */
-  constructor(private readonly heading: string, private readonly pages: readonly StoryPage[], private readonly done: () => void, private readonly farSide = false) {
+  constructor(private readonly heading: string, private readonly pages: readonly StoryPage[], private readonly done: () => void) {
     this.open();
   }
 
@@ -82,7 +62,7 @@ export class Story {
     const page = this.pages[this.index];
     const side: Side = page.who ? SIDE_OF[page.who] : 0;
     this.start = null;
-    this.back = backdrop(page.place, SCREEN_W, BOX.y, SCREEN_W / 2, side, side, this.farSide);
+    this.back = backdrop(page.place, SCREEN_W, BOX.y, SCREEN_W / 2, side, side);
     this.portrait = page.who ? face(page.who) : null;
   }
 

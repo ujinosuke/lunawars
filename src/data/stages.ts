@@ -6,9 +6,6 @@ import type { Side, UnitTypeId } from './units';
 export const CAST = {
   minato: { name: 'ミナト', role: '通信係' },
   gen: { name: 'ゲン', role: '整備長' },
-  sena: { name: 'セナ', role: '輸送機乗り' },
-  law: { name: 'ロウ', role: 'テラ社 占領司令' },
-  vega: { name: 'ヴェガ', role: 'テラ社 本隊司令' },
 } as const;
 export type CastId = keyof typeof CAST;
 
@@ -27,10 +24,12 @@ export interface Stage {
   map: MapDef;
   /** 月の裏側。背景に地球を描かない。 */
   farSide?: boolean;
-  /** 戦う前の物語。 */
-  before: readonly StoryPage[];
-  /** 勝ったあとの物語。 */
-  after: readonly StoryPage[];
+  /** 全体マップでの場所（画面のドット）。 */
+  spot: readonly [x: number, y: number];
+  /** 戦う前の物語。最初の面だけにある。 */
+  before?: readonly StoryPage[];
+  /** 勝ったあとの物語。最後の面だけにある。 */
+  after?: readonly StoryPage[];
   /** 「作戦」で読み返せる、面の要点。 */
   plan: readonly string[];
 }
@@ -690,230 +689,99 @@ const LAST_GUN: MapDef = {
 export const STAGES: readonly Stage[] = [
   {
     map: MINE_GATE,
+    spot: [24, 152],
     before: [
       { place: 'plain', lines: ['西暦2189年。月の採掘都市ルナリアは、', '地球の燃料の半分を掘り出していた。'] },
-      { place: 'factory', show: [['tank', 1], ['infantry', 1], ['tank', 1]], lines: ['ある朝、テラ社の軍が街に降りた。', '「事故の防止と、資産の保護のため」。', '作業員は、街から締め出された。'] },
-      { place: 'mountain', who: 'minato', lines: ['こちら三番坑道、ミナトです。', '班長、聞こえますか。坑道にいた', '班だけが、まだ捕まっていません。'] },
-      { place: 'mountain', who: 'gen', show: [['tank', 0], ['infantry', 0], ['tank', 0]], lines: ['カブトに発破用の砲を載せた。', '見てくれは悪いが、ちゃんと走る。', 'ゲンさんの仕事に外れはないぜ。'] },
-      { place: 'mountain', who: 'minato', lines: ['出口の見張りは、まだ少数です。', '司令塔に歩兵を入れれば勝てます。', '班長、指揮をお願いします。'] },
-    ],
-    after: [
-      { place: 'camp', who: 'minato', show: [['infantry', 0], ['tank', 0]], lines: ['見張りの司令塔、取り返しました！', '無線がつながります。ほかの坑道にも', '仲間が残っています！'] },
-      { place: 'camp', who: 'law', lines: ['……坑道で作業員が暴れている？', '警備の者に片づけさせろ。', '私を起こすほどの話ではない。'] },
+      { place: 'factory', show: [['tank', 1], ['infantry', 1], ['tank', 1]], lines: ['ある朝、テラ社の軍が街を占領した。', '「月は我が社のものだ。逆らう者は撃つ」。', '住民は捕らえられ、鉱山へ送られた。'] },
+      { place: 'plain', who: 'minato', show: [['infantry', 1], ['infantry', 1], ['infantry', 1]], lines: ['ゲンさん、緊急です！ ミナトです！', 'テラ社の兵に捕まりました。街の', 'みんなも一緒です。助けて……！'] },
+      { place: 'mountain', who: 'gen', lines: ['ミナト！ ……くそ、切れたか。', 'あいつらを見捨てて、何が整備長だ。', '待ってろ。おれが必ず助け出す。'] },
+      { place: 'mountain', who: 'gen', show: [['tank', 0]], lines: ['カブトに発破用の砲を載せた。', '相手が軍隊だろうと、知ったことか。', 'ゲン、カブト、出るぞ！'] },
     ],
     plan: ['司令塔に歩兵を入れれば勝ち', '戦車を前に出し、歩兵は後ろから続ける', '1台ずつでなく、2台以上で同じ敵を狙う'],
   },
   {
     map: ASH_RIDGE,
-    before: [
-      { place: 'waste', who: 'minato', lines: ['街へ戻るには、灰の尾根を越えます。', '掘りかすを100年積み上げた山で、', '車両が通れる道は北と南だけです。'] },
-      { place: 'mountain', who: 'gen', show: [['heavyInfantry', 0], ['heavy', 0]], lines: ['岩を砕くアルテミスも連れていけ。', '足は遅いが、正面の殴り合いなら', 'テラ社の戦車にも負けん。'] },
-      { place: 'mountain', who: 'minato', show: [['lightTank', 1], ['tank', 1], ['heavy', 1]], lines: ['数は向こうが上です。', '狭い道で待ち、挟みうちにしましょう。', '歩兵なら、真ん中の山も越えられます。'] },
-    ],
-    after: [
-      { place: 'waste', who: 'gen', show: [['tank', 0], ['heavy', 0], ['infantry', 0]], lines: ['見ろ、街の灯だ。', 'ちゃんと、ついてるじゃないか。'] },
-      { place: 'camp', who: 'law', lines: ['尾根の部隊が敗れただと？', '……相手は、ただの作業員ではないな。', '谷に砲を並べろ。一歩も通すな。'] },
-    ],
+    spot: [52, 132],
     plan: ['車両が通れる道は北と南の2本', '歩兵は中央の山も越えられる', '敵を両側から挟む「包囲」が効く'],
   },
   {
     map: GUN_VALLEY,
-    before: [
-      { place: 'valley', who: 'minato', show: [['artillery', 1], ['artillery', 1]], lines: ['谷の向こうに、敵の自走砲がいます。', '4マス先まで撃ってきますが、', '隣に入れば、撃つことができません。'] },
-      { place: 'factory', who: 'gen', lines: ['北の橋の先にあるのは、', '昔おれが働いていた工場だ。', '中の戦車ごと、返してもらおう。'] },
-      { place: 'bridge', who: 'minato', show: [['bike', 0], ['buggy', 0], ['artillery', 0]], lines: ['こちらにも自走砲と、', '足の速いボクサーとハヤテがいます。', '橋の上で止まらないでください。'] },
-    ],
-    after: [
-      { place: 'factory', who: 'gen', show: [['artillery', 0], ['buggy', 0]], lines: ['ただいま、だ。', '機械は油をさせば、また動く。', '人間も似たようなもんさ。'] },
-      { place: 'camp', who: 'law', lines: ['面白い。掘るだけの連中かと思えば。', '航空隊を出せ。操車場の工場は、', '先にこちらが押さえる。'] },
-    ],
+    spot: [28, 106],
     plan: ['自走砲の射程は2から4。隣の敵は撃てない', '敵の工場を歩兵で占領すると、中の部隊も得る', '傷ついた部隊は、自軍の工場で回復する'],
   },
   {
     map: SLEEPING_YARD,
-    before: [
-      { place: 'factory', who: 'minato', lines: ['中央操車場です。占領の日から、', '工場が3つ、眠ったままです。', '中には、動かせる車両があります。'] },
-      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['真ん中の工場にはガイアがいる。', '月でいちばんでかい採掘機だ。', 'あれを先に取られたら、手に負えんぞ。'] },
-      { place: 'plain', who: 'minato', show: [['attacker', 1], ['antiAir', 0], ['interceptor', 0]], lines: ['敵は攻撃機を飛ばしてきます。', 'ハロルドを前の部隊に付けて、', 'ハヤブサで迎え撃ってください。'] },
-    ],
-    after: [
-      { place: 'factory', who: 'minato', show: [['fortress', 0], ['tank', 0], ['truck', 0]], lines: ['操車場、取り返しました。', '列車が動きます。これで、', '月のどこへでも仲間を送れます！'] },
-      { place: 'camp', who: 'law', lines: ['認めよう。これはもう事故ではない。', '戦争だ。', '……地球に、本隊を要請する。'] },
-      { place: 'plain', show: [['infantry', 0]], lines: ['作業員たちは、自分たちを', '「月面解放軍」と呼びはじめた。', '街までは、まだ遠い。'] },
-    ],
+    spot: [58, 88],
     plan: ['中立の工場は、先に歩兵を入れた側のもの', '中央の工場に、要塞戦車が眠っている', '敵の攻撃機には、対空戦車と制空機で備える'],
   },
   {
     map: ICE_PIT,
-    before: [
-      { place: 'mountain', who: 'minato', lines: ['列車は南極の氷の採掘場へ着きました。', '月の水は、ほとんどがここの氷です。', 'テラ社も、ここを狙っています。'] },
-      { place: 'factory', who: 'gen', show: [['lightTank', 0], ['heavy', 0]], lines: ['岩山のまわりに工場が4つある。', '西と南の2つは、こっちが近い。', '歩兵を手分けして走らせるんだ。'] },
-      { place: 'plain', who: 'minato', show: [['fighter', 1], ['fortress', 1]], lines: ['北には戦闘機、東には要塞戦車が', '眠っています。先に取られたときの', '備えも、忘れないでください。'] },
-    ],
-    after: [
-      { place: 'mountain', who: 'gen', show: [['buggy', 0], ['infantry', 0]], lines: ['水があれば、人は粘れる。', '……冷たくて、うまいな。'] },
-      { place: 'camp', who: 'law', lines: ['水を取られたか。', 'だが、空はまだ私のものだ。', '鏡の平原で、まとめて焼き払え。'] },
-    ],
+    spot: [26, 68],
     plan: ['工場は4つ。近い西と南から、手分けして取る', '北の工場に戦闘機、東の工場に要塞戦車', '対空の部隊は南の工場と西の工場にもいる'],
   },
   {
     map: MIRROR_PLAIN,
-    before: [
-      { place: 'plain', who: 'minato', lines: ['鏡の平原です。街に電気を送る、', '太陽の鏡が並んでいた場所です。', '身を隠せる所は、ほとんどありません。'] },
-      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0], ['interceptor', 0]], lines: ['空のことなら任せて。セナだ。', '荷運びの機体に銃を付けてきた。', 'もう、ただの運び屋じゃないよ。'] },
-      { place: 'plain', who: 'sena', show: [['fighter', 1]], lines: ['敵の戦闘機にはハヤブサ2機を当てて。', 'ホークは空中戦が苦手だ。', '戦闘機が落ちるまで下げておいて。'] },
-      { place: 'factory', who: 'gen', show: [['truck', 0], ['truck', 0]], lines: ['歩兵はトラックに積んで運べ。', '工場の手前で降ろせば、', '次の番には中へ入れる。'] },
-    ],
-    after: [
-      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0]], lines: ['見た？ 空が、静かになった。', '月の空は、もともとこうなんだ。'] },
-      { place: 'camp', who: 'law', lines: ['……地球からの本隊は、まだか。', '時間を稼げ。やつらを鉱脈に誘い込み、', '入口を閉じてしまえ。'] },
-    ],
+    spot: [76, 62],
     plan: ['輸送車で歩兵を運ぶ。降ろせるのは次の番から', '制空機2機で挟み、先に敵の戦闘機を落とす', '敵の司令塔は地雷に守られている'],
   },
   {
     map: SEALED_VEIN,
-    before: [
-      { place: 'mountain', who: 'minato', lines: ['入口が崩されました！', '後ろには戻れません。', '敵は、山の向こうから来ます。'] },
-      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['あわてるな。ここは鉱山だぞ。', '工場に、操車場から運んだ', 'ガイアを入れてある。'] },
-      { place: 'mountain', who: 'gen', show: [['mine', 0], ['cannon', 0], ['mine', 0]], lines: ['地雷のマインと固定砲のタイタンもだ。', '一度置いたら動かせんから、', 'トラックで運んで、場所を選んで置け。'] },
-      { place: 'mountain', who: 'minato', lines: ['道は北と南の2本です。', '狭い所で食い止めてから、', '押し返しましょう。'] },
-    ],
-    after: [
-      { place: 'mountain', who: 'minato', show: [['fortress', 0], ['tank', 0]], lines: ['抜けました！ 班長、見てください。', 'ルナリアの灯です。', '街が、すぐそこに見えます。'] },
-      { place: 'camp', who: 'law', lines: ['もういい。私が出る。', '宇宙港を固めろ。あそこさえ残れば、', '地球の本隊が降りられる。'] },
-    ],
+    spot: [98, 86],
     plan: ['工場の要塞戦車は、早めに外へ出す', '地雷と固定砲は輸送車で運び、狭い道に置く', '守りで敵を減らしてから、北か南へ押し出す'],
   },
   {
     map: SPACEPORT,
-    before: [
-      { place: 'plain', who: 'minato', lines: ['ルナリアの宇宙港です。', 'ここを取り返せば、地球の本隊は', '街のそばに降りられなくなります。'] },
-      { place: 'bridge', who: 'sena', show: [['airlifter', 0], ['heavy', 0]], lines: ['谷を越えるなら、クジラに乗せな。', '戦車でも歩兵でも、ひと飛びさ。', '守りは薄いから、前に出しすぎないで。'] },
-      { place: 'factory', who: 'gen', show: [['samCar', 0], ['antiAir', 0]], lines: ['真ん中の工場には5部隊いる。', 'ここを取ったほうが勝つ。', 'メテオで、空もにらんでおけ。'] },
-      { place: 'camp', who: 'law', show: [['fighter', 1], ['assault', 1], ['fighter', 1]], lines: ['よく来たな、班長とやら。', '君たちの街は、我が社の資産だ。', '返してほしければ、力で示せ。'] },
-    ],
-    after: [
-      { place: 'camp', who: 'minato', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['宇宙港、取り返しました！', '街の人たちが、手を振っています。', '……ただいま、ルナリア。'] },
-      { place: 'camp', who: 'law', lines: ['見事だ。だが、遅かったな。', '空を見ろ。本隊の船は、もう', '月の裏側に降りている。'] },
-      { place: 'plain', lines: ['街に灯が戻った夜、', '月の裏側に、いくつもの光が落ちた。', '戦いは、まだ終わらない。'] },
-    ],
+    spot: [82, 116],
     plan: ['中央の工場に5部隊。先に取ると有利', '輸送機なら、重い戦車も谷を越えて運べる', '敵の戦闘機は2機。対空の部隊を離さない'],
   },
   {
     map: FAR_SIDE,
+    spot: [166, 152],
     farSide: true,
-    before: [
-      { place: 'waste', who: 'minato', lines: ['月の裏側に入りました。', 'ここからは、空に地球が見えません。', '街との無線も、もうすぐ切れます。'] },
-      { place: 'camp', who: 'vega', show: [['armored', 1], ['fighter', 1], ['armored', 1]], lines: ['テラ社本隊司令、ヴェガである。', 'ロウは解任した。今後は私が指揮する。', '月の掃除は、手早く済ませよう。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['samCar', 0]], lines: ['本隊は装備が違う。正面から当たるな。', '手前の工場が2つ、まだ空いてる。', 'まずは、そこで頭数をそろえるぞ。'] },
-    ],
-    after: [
-      { place: 'plain', who: 'sena', show: [['airlifter', 0], ['infantry', 0]], lines: ['本隊も、落ちるときは落ちるんだね。', '……地球が見えない夜も、悪くない。', '星が、うんと近い。'] },
-      { place: 'camp', who: 'vega', lines: ['先遣隊が敗れたか。まあよい。', '燃料炉を押さえろ。火を握る者が、', '月を握るのだ。'] },
-    ],
     plan: ['敵は本隊。手前の2つの工場で戦力を増やす', '遠い東の工場に、戦闘機と輸送機がいる', '敵の戦闘機には、制空機と対空の部隊を'],
   },
   {
     map: FIVE_FURNACES,
+    spot: [206, 142],
     farSide: true,
-    before: [
-      { place: 'factory', who: 'gen', lines: ['見えるか、五つの炉だ。', 'ここで作った燃料が、街の灯も', '地球の灯も、ともしてきた。'] },
-      { place: 'factory', who: 'minato', show: [['fortress', 1], ['fighter', 1]], lines: ['炉は全部、工場につながっています。', '中央に要塞戦車、南東に戦闘機。', '全部は守れません。狙いを絞って。'] },
-      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['interceptor', 0]], lines: ['敵の歩兵を先に止めるのも手だよ。', '歩兵がいなけりゃ、工場は取れない。', 'ハヤブサで、敵の空を押さえておく。'] },
-    ],
-    after: [
-      { place: 'factory', who: 'gen', show: [['infantry', 0], ['tank', 0]], lines: ['火は消えてないな。よし。', '炉ってのは、一度消すと', '起こすのに3年かかるんだ。'] },
-      { place: 'camp', who: 'vega', lines: ['炉ごと吹き飛ばせばよかったのだ。', '街がどうなろうと、知ったことか。', '……ロウ、何か言いたそうだな。'] },
-    ],
     plan: ['工場は5つ。狙いを決めて歩兵を送る', '中央の工場に要塞戦車。敵も狙ってくる', '敵の歩兵を先に倒すと、工場を取られにくい'],
   },
   {
     map: SUNKEN_LINE,
+    spot: [234, 118],
     farSide: true,
-    before: [
-      { place: 'valley', who: 'minato', lines: ['線路が、谷に落ちています。', '本隊が橋をいくつも壊したんです。', '残った橋を渡るしかありません。'] },
-      { place: 'bridge', who: 'gen', show: [['tank', 0], ['artillery', 0]], lines: ['橋の上じゃ、身を隠せんし横にも', '広がれん。先にセレンとオーディンで', '向こう岸をたたいてから渡れ。'] },
-      { place: 'bridge', who: 'sena', show: [['truck', 0], ['airlifter', 0]], lines: ['工場にクジラを1機入れてある。', '谷の向こうへ誰かを降ろせば、', '橋を守る敵を、後ろから挟めるよ。'] },
-    ],
-    after: [
-      { place: 'bridge', who: 'minato', show: [['infantry', 0], ['truck', 0]], lines: ['橋、かけ直せそうです。', 'それと、妙な通信が入りました。', '差出人は……ロウ、とあります。'] },
-      { place: 'valley', who: 'law', lines: ['勘違いするな。手を組む気はない。', 'だが、街を焼くという命令には従えん。', '本隊の対空陣地の場所を送る。'] },
-    ],
     plan: ['橋の上では広がれない。先に砲で敵を減らす', '輸送機で谷を越え、後ろから挟む', '谷と谷の間の工場が、橋を渡る足がかり'],
   },
   {
     map: THUNDER_SKY,
+    spot: [204, 98],
     farSide: true,
-    before: [
-      { place: 'mountain', who: 'minato', lines: ['ロウの情報は、本当でした。', 'この山を越えた先が、本隊の', '航空基地です。'] },
-      { place: 'mountain', who: 'sena', show: [['fighter', 1], ['samCar', 1], ['fighter', 1]], lines: ['音のない月で、雷が鳴るみたいに', '光るんだってさ、あそこの空は。', '対空ミサイルの射程は2から5だよ。'] },
-      { place: 'factory', who: 'gen', show: [['fighter', 0], ['fighter', 0]], lines: ['真ん中の工場に、戦闘機が2機ある。', 'セナ、乗ってみたいって', '顔に書いてあるぞ。'] },
-      { place: 'mountain', who: 'sena', lines: ['……ばれた？', '取ってくれたら、あとは任せて。', '山のこっち側は、地上のみんなに頼む。'] },
-    ],
-    after: [
-      { place: 'mountain', who: 'sena', show: [['fighter', 0], ['interceptor', 0], ['fighter', 0]], lines: ['基地の空、もらったよ。', 'これで本隊は、上から撃てない。', 'あとは、地面の上だけだ。'] },
-      { place: 'camp', who: 'vega', lines: ['よろしい。遊びは終わりだ。', '地球へ帰る船を、砲台に変えろ。', '狙いは、ルナリアの街だ。'] },
-      { place: 'plain', lines: ['月の裏側の山の向こうで、', '大きな砲が、ゆっくりと', '街のほうへ向きはじめた。'] },
-    ],
     plan: ['中央の工場に戦闘機が2機。早く取る', '対空ミサイルは隣の敵を撃てない', '山の間は車両が通りにくい。道を選ぶ'],
   },
   {
     map: QUIET_MORNING,
+    spot: [234, 76],
     farSide: true,
-    before: [
-      { place: 'plain', who: 'minato', lines: ['おはようございます、班長。', '月の長い夜が明けます。', '……敵も味方も、まだ眠っています。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['bike', 0]], lines: ['部隊は全部、2つの工場の中だ。', '1回の番に出せるのは、工場のまわりの', '空いたマスの数まで。順番が大事だぞ。'] },
-      { place: 'factory', who: 'sena', show: [['fighter', 0], ['fortress', 0]], lines: ['真ん中の北の工場に、戦闘機と', 'ガイアがいる。早い者勝ちさ。', '朝いちばんの競走だね。'] },
-    ],
-    after: [
-      { place: 'plain', who: 'minato', show: [['infantry', 0], ['tank', 0]], lines: ['砲台までの道が開けました。', '街に狙いが定まるまで、', 'あと少ししか時間がありません。'] },
-      { place: 'camp', who: 'vega', lines: ['鉄の門を閉じろ。', '固定砲を並べ、地雷をまけ。', '作業員ごときに、破れるものか。'] },
-    ],
     plan: ['部隊はすべて工場の中。足の速い部隊から出す', '工場から出した部隊は、次の番から動ける', '中央北の工場に、戦闘機と要塞戦車'],
   },
   {
     map: IRON_GATE,
+    spot: [198, 62],
     farSide: true,
-    before: [
-      { place: 'mountain', who: 'minato', show: [['cannon', 1], ['mine', 1], ['cannon', 1]], lines: ['鉄の門です。固定砲が2門、', '射程は2から6。山にはさまれて、', '回り道はほとんどありません。'] },
-      { place: 'mountain', who: 'law', lines: ['聞こえるか、作業員。ロウだ。', '固定砲は、隣に入られると撃てん。', '動くこともできない。そこが弱みだ。'] },
-      { place: 'mountain', who: 'gen', show: [['fortress', 0], ['longArtillery', 0]], lines: ['敵に教わるとは、世も末だな。', '……ガイアを先頭に立てろ。', 'あれなら、砲を浴びても進める。'] },
-    ],
-    after: [
-      { place: 'mountain', who: 'gen', show: [['fortress', 0]], lines: ['門ってのはな、開けるために', 'あるんだ。', '……よくやった、ガイア。'] },
-      { place: 'camp', who: 'vega', lines: ['ロウめ、情報を売ったか。', '構わん。砲はもう組み上がる。', '夜明けの境界で、足を止めろ。'] },
-    ],
     plan: ['固定砲の射程は2から6。隣に入れば撃てない', '防御の高い要塞戦車を前に立てる', '手前の2つの工場で、先に数をそろえる'],
   },
   {
     map: DAWN_LINE,
-    before: [
-      { place: 'valley', who: 'minato', lines: ['夜明けの境界、昼と夜の間です。', '見てください、地平線の上。', '……地球が、また見えました。'] },
-      { place: 'bridge', who: 'sena', show: [['airlifter', 0], ['airlifter', 0]], lines: ['谷が2本。工場にクジラが2機、', 'ここにも1機。全部飛ばそう。', '今日がいちばん忙しい日だ。'] },
-      { place: 'camp', who: 'law', show: [['fighter', 1], ['airlifter', 1]], lines: ['本隊も輸送機を使ってくる。', '司令塔を空けるな。', '私なら、そこに歩兵を降ろす。'] },
-    ],
-    after: [
-      { place: 'plain', who: 'sena', show: [['airlifter', 0], ['interceptor', 0]], lines: ['みんな、渡れたね。', '誰も置いてこなかった。', '輸送機乗りの、いちばんの自慢だよ。'] },
-      { place: 'plain', who: 'minato', lines: ['砲台が見えます。', '班長……坑道で無線をつないだ日から、', 'ずいぶん遠くまで来ましたね。'] },
-    ],
+    spot: [160, 76],
     plan: ['輸送機で谷を2本越え、中央の工場を取る', '敵も空から歩兵を運ぶ。司令塔を空けない', '中央の工場に戦闘機と重装戦車'],
   },
   {
     map: LAST_GUN,
-    before: [
-      { place: 'camp', who: 'vega', show: [['fortress', 1], ['cannon', 1], ['fighter', 1]], lines: ['よくここまで来た。だが終わりだ。', '船も空気も、すべてテラ社の金だ。', '月は、我々のものだ。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['fortress', 0], ['heavy', 0]], lines: ['掘ったのは、おれたちだ。', '直したのも、暮らしたのもな。', '……カブト、最後のひと仕事だ。'] },
-      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['fighter', 0], ['attacker', 0]], lines: ['空は引き受けた。', '終わったら、地球が見える所まで', '全員乗せて飛んであげる。'] },
-      { place: 'plain', who: 'minato', lines: ['街のみんなが、無線を聞いています。', '最後の砲台を、止めましょう。', '班長、指揮をお願いします！'] },
-    ],
+    spot: [126, 58],
     after: [
-      { place: 'camp', who: 'minato', show: [['infantry', 0], ['infantry', 0], ['infantry', 0]], lines: ['砲台、止まりました！', '街は無事です。……無事です！', '班長、勝ちました！'] },
-      { place: 'camp', who: 'vega', lines: ['……なぜだ。数でも装備でも、', '我々が上だった。お前たちは、', 'ただの作業員ではないか。'] },
-      { place: 'camp', who: 'law', lines: ['だから負けたのだ、ヴェガ。', '彼らは、自分の家を守っていた。', '……撤退命令は、私が出そう。'] },
-      { place: 'plain', who: 'sena', show: [['airlifter', 0]], lines: ['約束だ、全員乗りな！', 'ほら、窓の外。', '地球って、あんなに小さいんだね。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['tank', 0]], lines: ['カブトから砲を降ろしたよ。', 'もう撃つ相手はいないからな。', 'あしたからは、また掘る仕事だ。'] },
-      { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['翌年、ルナリアは自分たちの', '議会を開いた。最初の議題は、', '操車場の名前だったという。'] },
-      { place: 'plain', lines: ['月は、だれのものか。', 'その問いに、街の子どもは', 'こう答える。「ここに住む、みんなの」'] },
+      { place: 'camp', who: 'minato', show: [['infantry', 0], ['infantry', 0], ['infantry', 0]], lines: ['ゲンさん！ 来てくれたんですね！', '砲台は止まりました。街のみんなも、', '全員無事です！'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0]], lines: ['おう、遅くなって悪かったな。', 'カブトの砲は、もう降ろしていい。', 'さあ、みんなで街へ帰るぞ。'] },
+      { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['テラ社の軍は、月から去った。', '掘るのも、暮らすのも、自分たちで決める。', 'ルナリアに、いつもの灯が戻った。'] },
     ],
     plan: ['固定砲は3門。輸送機や山ぎわから隣へ入る', '中央の工場に、要塞戦車と戦闘機', '敵の工場からも増援が来る。長引かせない'],
   },
