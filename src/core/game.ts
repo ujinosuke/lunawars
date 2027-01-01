@@ -1,5 +1,5 @@
 import { MAX_COUNT, MAX_EXP } from '../data/units';
-import { canAttack, expGain, luckFrom, matchup, resolve, type Matchup } from './combat';
+import { attackTargets, canAttack, expGain, luckFrom, matchup, resolve, type Matchup } from './combat';
 import { sameHex, type Hex } from './hex';
 import { canMove, hexKey, reachable, unloadHexes } from './movement';
 import { nextRandom } from './rng';
@@ -11,6 +11,8 @@ export type Action =
   /** unit は輸送ユニット。積荷を隣へ降ろす。 */
   | { type: 'unload'; unit: number; to: Hex }
   | { type: 'attack'; unit: number; target: number }
+  /** 移動した部隊が、攻撃せずに行動を終える。 */
+  | { type: 'wait'; unit: number }
   | { type: 'endPhase' }
   | { type: 'surrender' };
 
@@ -57,10 +59,15 @@ const stored = (u: Unit): Unit[] => [
 /** ルール上できない操作は例外にする。元の state は変更しない。 */
 export function apply(s: GameState, action: Action): Outcome {
   if (s.result) throw new Error('決着がついている');
-  const out = step(s, action);
+  const out = step('unit' in action ? settle(s, action.unit) : s, action);
   if (out.state.result) out.events.push({ type: 'over', result: out.state.result });
   return out;
 }
+
+/** 移動後の攻撃は続けて行う。別の部隊が動いたら、移動しただけの部隊は行動終了になる。 */
+const settle = (s: GameState, acting: number): GameState => ({
+  ...s, units: s.units.map((u) => (u.moved && !u.attacked && !u.finished && u.id !== acting ? { ...u, finished: true } : u)),
+});
 
 function step(s: GameState, action: Action): Outcome {
   switch (action.type) {
@@ -106,6 +113,12 @@ function step(s: GameState, action: Action): Outcome {
       };
     }
 
+    case 'wait': {
+      const u = getUnit(s, action.unit);
+      if (u.side !== s.side || !u.moved) throw new Error('移動した部隊だけが待機できる');
+      return { state: replace(s, { ...u, finished: true }), events: [] };
+    }
+
     case 'endPhase': {
       const turn = s.side === 1 ? s.turn + 1 : s.turn;
       if (turn > TURN_LIMIT) {
@@ -149,7 +162,9 @@ function arrive(s: GameState, u: Unit, events: GameEvent[]): Outcome {
     return { state: { ...state, result: annihilation(state) }, events: [...events, { type: 'factoryCaptured', unit, gained }] };
   }
 
-  const state = { ...s, units: [...s.units, u].sort((a, b) => a.id - b.id) };
+  const placed = { ...s, units: [...s.units, u].sort((a, b) => a.id - b.id) };
+  // 移動した先に撃てる相手がいなければ、そのまま行動終了
+  const state = attackTargets(placed, u).length > 0 ? placed : replace(placed, { ...u, finished: true });
   if (defOf(u).canCapture && sameHex(u.pos, s.camps[1 - u.side])) {
     return { state: { ...state, result: { winner: u.side, reason: 'capture' } }, events: [...events, { type: 'captured', unit: u }] };
   }

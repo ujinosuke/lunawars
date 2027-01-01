@@ -117,6 +117,19 @@ describe('攻撃', () => {
     s = apply(s, { type: 'move', unit: 0, to: { c: 1, r: 4 } }).state;
     expect(() => apply(s, { type: 'move', unit: 0, to: { c: 0, r: 4 } })).toThrow();
   });
+  it('移動後に攻撃しなければ行動終了になる', () => {
+    const s = setup([[0, 'tank', 4, 4], [0, 'tank', 0, 4], [1, 'heavy', 4, 2]]);
+    const attack = { type: 'attack', unit: 0, target: 2 } as const;
+    const near = act(s, move(0, 4, 3));
+    expect(getUnit(near, 0).finished).toBe(false);
+    expect(() => apply(near, attack)).not.toThrow();
+    // 待機する、別の部隊が動く、撃てる相手がいない場所へ動く、のどれでも終わる
+    expect(() => apply(act(near, { type: 'wait', unit: 0 }), attack)).toThrow();
+    expect(() => apply(act(near, move(1, 0, 3)), attack)).toThrow();
+    expect(getUnit(act(s, move(0, 4, 5)), 0).finished).toBe(true);
+    expect(() => apply(s, { type: 'wait', unit: 0 })).toThrow();
+    expect(getUnit(act(near, { type: 'wait', unit: 0 }, END, END), 0).finished).toBe(false);
+  });
   it('攻撃した戦車はもう動けない', () => {
     const s = apply(setup([[0, 'tank', 4, 4], [1, 'heavy', 4, 3]]), { type: 'attack', unit: 0, target: 1 }).state;
     expect(() => apply(s, { type: 'move', unit: 0, to: { c: 4, r: 5 } })).toThrow();

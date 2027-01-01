@@ -315,7 +315,7 @@ export class App {
       if (!before.units.some((x) => x.cargo?.id === id)) this.select(getUnit(before, id));
     };
     const items: MenuItem[] = [
-      { label: '待機', run: close },
+      { label: '待機', run: () => { close(); this.dispatch({ type: 'wait', unit: id }); } },
       { label: '戻す', run: revert },
     ];
     if (unloadable) items.unshift({ label: '積荷を降ろす', run: () => { close(); this.selectUnload(u); } });
@@ -437,6 +437,7 @@ export class App {
         '両側から挟むと包囲。敵の攻防が半減',
         '目標の隣に味方がいると攻撃支援',
         '自走砲や固定砲は、動かずに離れた敵を撃つ',
+        '移動後に攻撃しなければ、その番は終了',
         'バギーは攻撃後に残りの移動力で動ける',
         '戦うほど★が増え、与える損害が増える'],
       ['工場と輸送',
