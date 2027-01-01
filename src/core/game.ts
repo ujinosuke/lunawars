@@ -115,7 +115,7 @@ function step(s: GameState, action: Action): Outcome {
 
     case 'wait': {
       const u = getUnit(s, action.unit);
-      if (u.side !== s.side || !u.moved) throw new Error('移動した部隊だけが待機できる');
+      if (u.side !== s.side || !(u.moved || u.attacked)) throw new Error('移動か攻撃をした部隊だけが待機できる');
       return { state: replace(s, { ...u, finished: true }), events: [] };
     }
 

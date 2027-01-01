@@ -130,6 +130,11 @@ describe('攻撃', () => {
     expect(() => apply(s, { type: 'wait', unit: 0 })).toThrow();
     expect(getUnit(act(near, { type: 'wait', unit: 0 }, END, END), 0).finished).toBe(false);
   });
+  it('バギーは攻撃後に停止すると、その番はもう動けない', () => {
+    const s = act(setup([[0, 'buggy', 4, 4], [1, 'fortress', 4, 3]]), { type: 'attack', unit: 0, target: 1 }, { type: 'wait', unit: 0 });
+    expect(() => apply(s, move(0, 4, 5))).toThrow();
+    expect(getUnit(act(s, END, END, move(0, 4, 5)), 0).pos).toEqual({ c: 4, r: 5 });
+  });
   it('攻撃した戦車はもう動けない', () => {
     const s = apply(setup([[0, 'tank', 4, 4], [1, 'heavy', 4, 3]]), { type: 'attack', unit: 0, target: 1 }).state;
     expect(() => apply(s, { type: 'move', unit: 0, to: { c: 4, r: 5 } })).toThrow();
