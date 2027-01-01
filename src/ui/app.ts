@@ -7,18 +7,19 @@ import { createGame, defOf, factoryAt, forces, getUnit, inMap, terrainAt, TURN_L
 import { MAPS, type MapDef } from '../data/maps';
 import { STAGES, type Stage, type StoryPage } from '../data/stages';
 import { TERRAIN } from '../data/terrain';
-import { MAX_COUNT, SIDE_NAMES, UNITS, type Side, type UnitTypeId, type Weapon } from '../data/units';
+import { MAX_COUNT, SIDE_NAMES, type Side, type Weapon } from '../data/units';
 import type { Sfx } from '../audio/sfx';
 import { Sound } from '../audio/sound';
 import { decodeBattle, type Battle } from '../save/battle';
 import { openCloud } from '../save/cloud';
 import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress, type Progress } from '../save/progress';
 import { browserStorage, Slot } from '../save/slot';
-import { ART_W } from './art';
-import { BattleScene, type Cue } from './battle';
-import { css, expText, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { BattleScene, explosion, type Cue } from './battle';
+import { css, expText, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { logoImage } from './logo';
 import { Menu, type MenuItem } from './menu';
-import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
+import { drawMoonscape } from './moonscape';
+import { SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { Story } from './story';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
 
@@ -27,10 +28,14 @@ const EDGE = 10;
 /** 上の帯に置くボタン。指で押しやすいよう、見た目より上下に広く受け付ける。 */
 const BUTTONS = { back: { x: 162, w: 36 }, menu: { x: 202, w: 52 } } as const;
 const BUTTON_HIT = { top: -24, bottom: 17 };
+/** タイトルのロゴの上端。 */
+const LOGO_Y = 32;
 const STEP_MS = 70;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
 const BANNER_MS = 1100;
+/** 全滅した部隊が、地図の上で点滅してから爆発し、消えるまで。 */
+const DOOM = { blink: 360, blast: 800, gap: 160 } as const;
 
 export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end';
 
@@ -53,9 +58,6 @@ interface Anim {
   cues: Cue[];
   done: () => void;
 }
-
-/** タイトルの地平線に並べる部隊。 */
-const PARADE: readonly UnitTypeId[] = ['tank', 'heavyInfantry', 'buggy', 'fortress', 'artillery', 'airlifter'];
 
 /** 遊ぶ人が指で操作する端末か。 */
 const TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -84,6 +86,8 @@ export class App {
   private anim: Anim | null = null;
   /** アニメーション中に地図から隠すユニット。 */
   private hidden = -1;
+  /** 戦闘で全滅し、まだ地図の上で爆発していない部隊。state からはもう消えている。 */
+  private doomed: readonly Unit[] = [];
   private undo: GameState | null = null;
   private pointer: { x: number; y: number } | null = null;
   private now = 0;
@@ -531,12 +535,35 @@ export class App {
     const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
     const battle = events.find((e) => e.type === 'battle')!;
     const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left, this.stage?.farSide);
+    // 戦闘画面が閉じていく間も地図に見えるよう、ここから描いておく
+    this.doomed = [battle.defender, battle.attacker].filter((u) => !this.state.units.some((x) => x.id === u.id));
     this.sound.setBattle(true);
     this.play(scene.ms, true, (ctx, t) => scene.draw(ctx, t), () => {
       this.sound.setBattle(false);
-      if (this.state.result) this.showResult();
-      else done();
+      this.explodeDoomed(() => {
+        if (this.state.result) this.showResult();
+        else done();
+      });
     }, undefined, scene.cues);
+  }
+
+  /** 全滅した部隊を地図の上で爆発させて消す。相打ちなら少しずらして続ける。 */
+  private explodeDoomed(done: () => void): void {
+    const units = this.doomed;
+    if (units.length === 0) return done();
+    const blastAt = (i: number): number => DOOM.blink + i * DOOM.gap;
+    this.play(blastAt(units.length - 1) + DOOM.blast, false, (ctx, t) => {
+      this.doomed = units.filter((_, i) => t < blastAt(i) + 60); // 閃光に隠れてから消す
+      units.forEach((u, i) => {
+        const x = hexX(u.pos) - this.camera.x;
+        const y = hexY(u.pos) - this.camera.y + VIEW.y;
+        if (t >= blastAt(i)) explosion(ctx, x + HEX_W / 2, y + HEX_H / 2, t - blastAt(i), u.id);
+        else if (Math.floor(t / 60) % 2) ctx.drawImage(sprite(u.type, u.side, 'flash'), x + 1, y + 1);
+      });
+    }, () => {
+      this.doomed = [];
+      done();
+    }, undefined, units.map((_, i) => ({ t: blastAt(i), sfx: 'boom', pan: 0 })));
   }
 
   // ---- 敵AIの番 ----
@@ -777,8 +804,8 @@ export class App {
     this.clearSelection();
     const idle = this.state.units.filter((u) => u.side === this.state.side && canMove(this.state, u) && !u.moved).length;
     const close = () => { this.menu = null; };
-    this.menu = new Menu(['番を終えますか？', ...(idle > 0 ? [`まだ動いていない部隊: ${idle}`] : [])], [
-      { label: '番を終える', run: () => this.endPhase() },
+    this.menu = new Menu(['ターンを終了しますか？', ...(idle > 0 ? [`まだ動いていない部隊: ${idle}`] : [])], [
+      { label: 'ターン終了', run: () => this.endPhase() },
       { label: '続ける', run: close },
     ], close);
   }
@@ -788,7 +815,7 @@ export class App {
     const close = () => { this.menu = null; };
     const { stage } = this;
     const items: MenuItem[] = [
-      { label: '番を終える', run: () => this.confirmEndPhase() },
+      { label: 'ターン終了', run: () => this.confirmEndPhase() },
       { label: '次の部隊へ', run: () => { close(); this.nextUnit(); } },
       ...(stage ? [{ label: '作戦', run: () => this.openPlan(stage) }] : []),
       { label: '遊び方', run: () => this.openHelp() },
@@ -1026,6 +1053,7 @@ export class App {
       if (u.id === this.hidden) continue;
       this.drawUnitAt(ctx, u, hexX(u.pos) - this.camera.x, hexY(u.pos) - this.camera.y);
     }
+    for (const u of this.doomed) ctx.drawImage(sprite(u.type, u.side), hexX(u.pos) - this.camera.x + 1, hexY(u.pos) - this.camera.y + 1 + VIEW.y);
     if (sel) at(hexOverlay('770', false, true), sel.unit.pos);
     const blink = Math.floor(this.now / 250) % 2 === 0;
     for (const t of sel?.targets ?? []) at(hexOverlay(blink ? '711' : '733', false, true), t.pos);
@@ -1104,12 +1132,12 @@ export class App {
     return u ? '決定で敵の移動範囲を見る' : '2本指/ホイール: 地図を動かす  N: 次の部隊';
   }
 
-  private logo: HTMLCanvasElement | null = null;
-
+  /** ロゴはタイトルと同じ位置に置き、始めた瞬間に動かないようにする。 */
   private drawBoot(ctx: Ctx): void {
     this.drawStars(ctx);
-    if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 100, '777', 'center');
-    if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 128, '446', 'center');
+    ctx.drawImage(logoImage(), 0, LOGO_Y);
+    if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 112, '770', 'center');
+    if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 136, '446', 'center');
   }
 
   private drawStars(ctx: Ctx): void {
@@ -1122,36 +1150,9 @@ export class App {
 
   private drawTitle(ctx: Ctx): void {
     this.drawStars(ctx);
-    if (!this.logo) {
-      const g = makeCanvas(textWidth('LUNAWARS'), 12);
-      text(g, 'LUNAWARS', 0, 0, '777');
-      this.logo = makeCanvas(SCREEN_W, 50).canvas;
-      const l = this.logo.getContext('2d')!;
-      l.imageSmoothingEnabled = false;
-      l.drawImage(g.canvas, Math.floor((SCREEN_W - g.canvas.width * 4) / 2), 0, g.canvas.width * 4, 48);
-      l.globalCompositeOperation = 'source-atop';
-      ['777', '776', '764', '753', '742', '631', '520'].forEach((c, i) => rect(l, c, 0, i === 0 ? 0 : 8 + i * 4, SCREEN_W, i === 0 ? 12 : 4));
-      rect(l, '520', 0, 36, SCREEN_W, 14);
-    }
-    ctx.drawImage(this.logo, 0, 34);
-    text(ctx, '月は、だれのものか。', 128, 84, '566', 'center');
-    // 月の地平線
-    for (let y = 0; y < 74; y++) {
-      const half = Math.round(Math.sqrt(Math.max(0, 330 * 330 - (330 - y) * (330 - y))));
-      const x = Math.max(0, 128 - half);
-      rect(ctx, y < 2 ? '777' : y < 10 ? '555' : y < 30 ? '444' : '333', x, 150 + y, Math.min(SCREEN_W, half * 2), 1);
-    }
-    const f = Math.floor(this.now / 160) % 2;
-    PARADE.forEach((type, i) => {
-      const x = 4 + (i % 3) * 41 - Math.floor(i / 3) * 4;
-      const y = 160 + Math.floor(i / 3) * 30;
-      const air = UNITS[type].moveClass === 'air';
-      const dy = air ? Math.round(Math.sin(this.now / 300)) - 3 : 0;
-      ctx.drawImage(battleSprite(type, 0, air ? f : 0).image, x, y + dy);
-      ctx.drawImage(battleSprite(type, 1, air ? f : 0).image, SCREEN_W - ART_W - x, y + dy);
-    });
+    ctx.drawImage(logoImage(), 0, LOGO_Y);
+    drawMoonscape(ctx, this.now);
     if (this.menu) return;
-    text(ctx, '1人用・2人対戦', 128, 112, '777', 'center');
-    if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 130, '770', 'center');
+    if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 112, '770', 'center');
   }
 }

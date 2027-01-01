@@ -437,7 +437,7 @@ function scorch(ctx: Ctx, x: number, y: number, age: number, seed: number): void
 }
 
 /** 閃光、火球、黒煙、月の弱い重力でゆっくり落ちる破片。 */
-function explosion(ctx: Ctx, x: number, y: number, age: number, seed: number): void {
+export function explosion(ctx: Ctx, x: number, y: number, age: number, seed: number): void {
   for (let i = 0; i < 6; i++) {
     const born = i * 45;
     const a = age - born;
