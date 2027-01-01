@@ -55,6 +55,19 @@ export class Menu {
     this.top = Math.max(this.index - VISIBLE + 1, Math.min(this.top, this.index));
   }
 
+  /** 見えている範囲を送る。 */
+  scroll(delta: number): void {
+    this.top = Math.max(0, Math.min(Math.max(0, this.items.length - VISIBLE), this.top + delta));
+    this.index = Math.max(this.top, Math.min(this.top + VISIBLE - 1, this.index, this.items.length - 1));
+  }
+
+  /** 上下の端の ▲▼ を押したときの送り方。 */
+  arrowAt(x: number, y: number): number {
+    if (this.items.length <= VISIBLE || x < this.x || x >= this.x + this.w) return 0;
+    if (y < this.itemY(this.top) && y >= this.itemY(this.top) - LINE) return -VISIBLE + 1;
+    return y >= this.itemY(this.top + VISIBLE) && y < this.y + this.h + 6 ? VISIBLE - 1 : 0;
+  }
+
   draw(ctx: Ctx): void {
     panel(ctx, this.x, this.y, this.w, this.h);
     this.lines.forEach((l, i) => text(ctx, l, this.x + 8, this.y + 5 + i * LINE, i === 0 ? '770' : '777'));
