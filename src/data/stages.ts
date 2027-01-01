@@ -721,7 +721,7 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'valley', who: 'minato', show: [['artillery', 1], ['artillery', 1]], lines: ['谷の向こうに、敵の自走砲がいます。', '4マス先まで撃ってきますが、', '隣に入れば、撃つことができません。'] },
       { place: 'factory', who: 'gen', lines: ['北の橋の先にあるのは、', '昔おれが働いていた工場だ。', '中の戦車ごと、返してもらおう。'] },
-      { place: 'bridge', who: 'minato', show: [['bike', 0], ['buggy', 0], ['artillery', 0]], lines: ['こちらにも自走砲と、', '足の速いバギーとハヤテがいます。', '橋の上で止まらないでください。'] },
+      { place: 'bridge', who: 'minato', show: [['bike', 0], ['buggy', 0], ['artillery', 0]], lines: ['こちらにも自走砲と、', '足の速いボクサーとハヤテがいます。', '橋の上で止まらないでください。'] },
     ],
     after: [
       { place: 'factory', who: 'gen', show: [['artillery', 0], ['buggy', 0]], lines: ['ただいま、だ。', '機械は油をさせば、また動く。', '人間も似たようなもんさ。'] },

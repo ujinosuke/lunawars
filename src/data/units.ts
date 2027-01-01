@@ -47,7 +47,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
   armored:       { kind: '重装戦車',     name: 'ライノセラス',       ground: melee(60),    air: null,        defense: 60, move: 4,  moveClass: 'vehicle' },
   assault:       { kind: '装甲戦車',     name: 'スレイヤー',     ground: melee(60),    air: null,        defense: 50, move: 5,  moveClass: 'vehicle' },
   fortress:      { kind: '要塞戦車',     name: 'ガイア',   ground: melee(90),    air: melee(40),   defense: 80, move: 2,  moveClass: 'vehicle' },
-  buggy:         { kind: 'バギー',       name: 'バギー',       ground: melee(70),    air: melee(10),   defense: 20, move: 8,  moveClass: 'vehicle', moveAfterAttack: true },
+  buggy:         { kind: 'バギー',       name: 'ボクサー',       ground: melee(70),    air: melee(10),   defense: 20, move: 8,  moveClass: 'vehicle', moveAfterAttack: true },
   rocketBuggy:   { kind: '砲撃バギー',   name: 'パイソン',       ground: shell(40, 2), air: melee(10),   defense: 20, move: 6,  moveClass: 'vehicle', moveAfterAttack: true, shootAfterMove: true },
   artillery:     { kind: '自走砲',       name: 'セレン',         ground: shell(60, 4), air: null,        defense: 30, move: 4,  moveClass: 'vehicle' },
   longArtillery: { kind: '長射程砲',     name: 'オーディン',     ground: shell(45, 5), air: null,        defense: 30, move: 4,  moveClass: 'vehicle' },
