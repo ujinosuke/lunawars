@@ -581,7 +581,7 @@ export class App {
     const start = (ai: Side | null) => () => { this.ai = ai; this.openMapMenu(); };
     this.menu = this.modeMenu = new Menu(['遊び方を選ぶ'], [
       { label: '続きから', detail: value ? this.describe(value) : this.saved.checking ? '確認中' : 'なし', run: () => this.resume() },
-      { label: '物語で遊ぶ', detail: this.nextUp < STAGES.length ? `第${this.nextUp + 1}面から` : `${STAGES.length}面まで勝利`, run: () => this.openStageMenu() },
+      { label: '物語で遊ぶ', detail: this.nextUp < STAGES.length ? `第${this.nextUp + 1}面から` : '全面クリア', run: () => this.openStageMenu() },
       { label: '1人で自由に遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
       { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
       { label: '音の設定', run: () => this.openSound(() => this.openModeMenu()) },
@@ -658,7 +658,7 @@ export class App {
   private openStageMenu(): void {
     const close = () => this.openModeMenu();
     const { nextUp } = this;
-    this.menu = this.stageMenu = new Menu(['面を選ぶ', ...(nextUp >= STAGES.length ? [`第${STAGES.length + 1}面からは準備中です`] : [])], STAGES.map(({ map }, i) => {
+    this.menu = this.stageMenu = new Menu(['面を選ぶ', ...(nextUp >= STAGES.length ? ['全16面を勝ち抜きました！'] : [])], STAGES.map(({ map }, i) => {
       const best = this.progress.cleared[map.id];
       const open = i <= nextUp || best !== undefined;
       return {
@@ -699,7 +699,7 @@ export class App {
       this.scene = 'title';
       const close = () => { this.menu = null; };
       const next = STAGES[i + 1];
-      const ask = () => { this.menu = new Menu(next ? [`第${i + 1}面 クリア！`] : ['ここまで遊んでくれてありがとう！', `第${STAGES.length + 1}面からは準備中です`], [
+      const ask = () => { this.menu = new Menu(next ? [`第${i + 1}面 クリア！`] : ['月の戦い 完', '遊んでくれて、ありがとう！', '勝った面は、いつでも遊び直せます'], [
         ...(next ? [{ label: '次の面へ', detail: next.map.name, run: () => this.confirmStart(() => this.playStage(i + 1), ask) }] : []),
         { label: 'タイトルへ', run: close },
       ], close, { x: 40, y: 112 }); };
@@ -734,7 +734,9 @@ export class App {
     const { side, turn } = this.state;
     this.sound.bgm(side === 0 ? 'liberation' : 'terra');
     const first = this.state.units.find((u) => u.side === side);
-    this.cursor = first ? first.pos : this.state.camps[side];
+    // 部隊がすべて工場の中にいるときは、その工場から始める
+    const base = this.state.factories.find((f) => f.owner === side && f.units.length > 0);
+    this.cursor = first?.pos ?? base?.pos ?? this.state.camps[side];
     this.focus(this.cursor);
     if (this.aiTurn) return this.banner(`第${turn}ターン  ${SIDE_NAMES[side]}の番`, 'phase');
     this.sound.play('phase');

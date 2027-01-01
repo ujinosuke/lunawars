@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { hexKey, reachable } from '../src/core/movement';
 import { neighbors } from '../src/core/hex';
-import { createGame, defOf, factoryAt } from '../src/core/state';
+import { createGame, defOf, factoryAt, forces } from '../src/core/state';
 import { STAGES } from '../src/data/stages';
 
 describe.each(STAGES.map(({ map }) => [map.name, map] as const))('面 %s', (_, map) => {
@@ -26,7 +26,7 @@ describe.each(STAGES.map(({ map }) => [map.name, map] as const))('面 %s', (_, m
   it('両軍に司令塔を占領できる部隊がいて、初手では届かない', () => {
     for (const side of [0, 1] as const) {
       const foot = s.units.filter((u) => u.side === side && defOf(u).canCapture);
-      expect(foot.length).toBeGreaterThan(0);
+      expect(forces(s, side).some((u) => defOf(u).canCapture)).toBe(true);
       for (const u of foot) expect(reachable(s, u).has(hexKey(s.camps[1 - side]))).toBe(false);
     }
   });
