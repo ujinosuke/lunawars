@@ -34,7 +34,7 @@ const icons = new Map<string, HTMLCanvasElement>();
 export function sprite(type: UnitTypeId, side: Side, mode: SpriteMode = 'normal'): HTMLCanvasElement {
   const key = `${type}${side}${mode}`;
   let image = icons.get(key);
-  if (!image) icons.set(key, image = toCanvas(drawIcon(type, side), side, mode));
+  if (!image) icons.set(key, image = toCanvas(drawIcon(type), side, mode));
   return image;
 }
 
@@ -51,7 +51,7 @@ export function battleSprite(type: UnitTypeId, side: Side, f: number, kick = 0, 
   const key = `${type}${side}${f}${kick}${mode}`;
   let found = battlers.get(key);
   if (!found) {
-    const p = drawUnit(type, side, f, kick);
+    const p = drawUnit(type, f, kick);
     const { x, y } = p.muzzle;
     battlers.set(key, found = { image: toCanvas(p, side, mode), muzzle: { x: side === 0 ? x : p.w - x, y } });
   }
