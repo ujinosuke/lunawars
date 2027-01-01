@@ -21,8 +21,8 @@ const FACE_H = 42;
 const DEPTH = 8;
 const LOGO_H = TOP + FACE_H + DEPTH + 2;
 
-/** 正面の色。空、地平線、地面を映した金属のように、途中で一度暗くする。 */
-const FACE: readonly Color[] = ['776', '775', '774', '763', '752', '741', '630', '520', '410', '741', '752', '763', '764', '753'];
+/** 正面の色。青みのあるクローム。空、地平線、地面を映した金属のように、途中で一度暗くする。 */
+const FACE: readonly Color[] = ['777', '677', '667', '566', '456', '345', '234', '123', '112', '777', '777', '677', '566', '456'];
 
 function inside(shapes: Letter['shapes'], x: number, y: number): boolean {
   let hit = false;
@@ -52,13 +52,13 @@ function draw(): HTMLCanvasElement {
   const each = (f: (x: number, y: number) => void): void => face.forEach((k) => f(k % SCREEN_W, Math.floor(k / SCREEN_W)));
   for (let d = DEPTH; d > 0; d--) {
     const shift = Math.ceil(d / 2);
-    each((x, y) => rect(ctx, !on(x, y + 1) ? (d > DEPTH / 2 ? '310' : '420') : d > DEPTH / 2 ? '100' : '200', x + shift, y + d, 1, 1));
+    each((x, y) => rect(ctx, !on(x, y + 1) ? (d > DEPTH / 2 ? '234' : '345') : d > DEPTH / 2 ? '012' : '123', x + shift, y + d, 1, 1));
   }
   // 正面。縁を斜めに削ったように、左上を光らせ、右下を陰にする
   each((x, y) => {
     const lit = !on(x, y - 1) || !on(x - 1, y);
     const shade = !on(x, y + 1) || !on(x + 1, y);
-    const c = lit ? '777' : shade ? '520' : FACE[Math.floor(((y - TOP) * FACE.length) / FACE_H)];
+    const c = lit ? '777' : shade ? '234' : FACE[Math.floor(((y - TOP) * FACE.length) / FACE_H)];
     rect(ctx, c, x, y, 1, 1);
   });
   return ctx.canvas;
