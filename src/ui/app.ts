@@ -19,6 +19,7 @@ import { css, expText, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, text
 import { logoImage } from './logo';
 import { Menu, type MenuItem } from './menu';
 import { drawMoonscape } from './moonscape';
+import { OperationMap } from './operationMap';
 import { SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { Story } from './story';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
@@ -78,7 +79,8 @@ export class App {
   private scene: 'boot' | 'title' | 'game' | 'story' = 'boot';
   /** タイトルを開いた時刻。 */
   private opened = -OPENING;
-  private story: Story | null = null;
+  /** scene が story のときに映す、物語か全体マップ。 */
+  private story: Story | OperationMap | null = null;
   private selection: Selection | null = null;
   /** 敵や行動済みユニットの移動範囲を眺めているとき。 */
   private inspect: Selection | null = null;
@@ -717,11 +719,19 @@ export class App {
     this.menu.select(Math.min(nextUp, STAGES.length - 1));
   }
 
-  /** 戦う前の物語を見せてから、面を始める。 */
+  /** 物語があれば見せ、全体マップで場所を示してから、面を始める。 */
   private playStage(i: number): void {
     const { before, map } = STAGES[i];
     this.sound.bgm('briefing');
-    this.tell(STAGES[i], before, () => this.startStage(map));
+    const showMap = (): void => this.show(new OperationMap(i, () => this.startStage(map)));
+    if (before) this.tell(STAGES[i], before, showMap);
+    else showMap();
+  }
+
+  private show(story: Story | OperationMap): void {
+    this.menu = null;
+    this.scene = 'story';
+    this.story = story;
   }
 
   private startStage(map: MapDef): void {
@@ -730,19 +740,14 @@ export class App {
   }
 
   private tell(stage: Stage, pages: readonly StoryPage[], done: () => void): void {
-    this.menu = null;
-    this.scene = 'story';
-    this.story = new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, () => {
-      this.story = null;
-      done();
-    }, stage.farSide);
+    this.show(new Story(`第${STAGES.indexOf(stage) + 1}面 ${stage.map.name}`, pages, done, stage.farSide));
   }
 
-  /** 勝ったあとの物語を見せ、次の面へ進むかを尋ねる。 */
+  /** 勝ったあとの物語があれば見せ、次の面へ進むかを尋ねる。 */
   private finishStage(stage: Stage): void {
     const i = STAGES.indexOf(stage);
     this.toTitle();
-    this.tell(stage, stage.after, () => {
+    const finish = (): void => {
       this.scene = 'title';
       const close = () => { this.menu = null; };
       const next = STAGES[i + 1];
@@ -751,7 +756,9 @@ export class App {
         { label: 'タイトルへ', run: close },
       ], close, { x: 40, y: 112 }); };
       ask();
-    });
+    };
+    if (stage.after) this.tell(stage, stage.after, finish);
+    else finish();
   }
 
   private openPlan(stage: Stage): void {

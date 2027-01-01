@@ -27,7 +27,7 @@ describe('画面の素材', () => {
     for (const ch of all) expect(font.chars).toContain(ch);
   });
   it('物語の文字がすべてフォントにあり、窓に収まる', () => {
-    for (const { map, before, after, plan } of STAGES) {
+    for (const { map, before = [], after = [], plan } of STAGES) {
       for (const ch of [map.name, ...plan].join('')) expect(font.chars).toContain(ch);
       for (const line of plan) expect(textWidth(line), line).toBeLessThanOrEqual(236);
       for (const { who, lines } of [...before, ...after]) {

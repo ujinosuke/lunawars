@@ -3,6 +3,20 @@ import { hexKey, reachable } from '../src/core/movement';
 import { neighbors } from '../src/core/hex';
 import { createGame, defOf, factoryAt, forces } from '../src/core/state';
 import { STAGES } from '../src/data/stages';
+import { SCREEN_W } from '../src/ui/gfx';
+
+describe('全体マップ', () => {
+  it('どの面の場所も地図の中にあり、印が重ならない', () => {
+    STAGES.forEach(({ spot: [x, y] }, i) => {
+      expect(x >= 12 && x <= SCREEN_W - 12 && y >= 52 && y <= 160, `第${i + 1}面`).toBe(true);
+      for (const { spot } of STAGES.slice(0, i)) expect(Math.hypot(spot[0] - x, spot[1] - y)).toBeGreaterThan(20);
+    });
+  });
+  it('物語は最初の面の前と、最後の面のあとだけにある', () => {
+    expect(STAGES.flatMap((s, i) => (s.before ? [i] : []))).toEqual([0]);
+    expect(STAGES.flatMap((s, i) => (s.after ? [i] : []))).toEqual([STAGES.length - 1]);
+  });
+});
 
 describe.each(STAGES.map(({ map }) => [map.name, map] as const))('面 %s', (_, map) => {
   const s = createGame(map, 1);
