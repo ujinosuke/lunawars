@@ -237,36 +237,3 @@ export function hexOverlay(color: Color, fill: boolean, thick = false): HTMLCanv
   overlayCache.set(key, ctx.canvas);
   return ctx.canvas;
 }
-
-/** 戦闘画面の背景。地形の色を奥から手前へ敷く。 */
-export function battleGround(t: TerrainId, w: number, h: number): HTMLCanvasElement {
-  const ctx = makeCanvas(w, h);
-  const plot: Plot = (x, y, c) => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    ctx.fillStyle = css(c);
-    ctx.fillRect(x, y, 1, 1);
-  };
-  const sky = 34;
-  const [base, dark, light]: [Color, Color, Color] =
-    t === 'road' || t === 'bridge' ? ['455', '344', '566']
-      : t === 'waste' ? ['322', '211', '433']
-        : t === 'valley' ? ['112', '001', '223']
-          : ['333', '222', '444'];
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const n = noise(x, y, 21);
-      if (y < sky) plot(x, y, n > 0.99 ? '777' : n > 0.98 ? '346' : '000');
-      else plot(x, y, y === sky ? light : n < 0.06 ? dark : n > 0.96 ? light : base);
-    }
-  }
-  if (t === 'mountain') for (let i = 0; i < 6; i++) peak(plot, 8 + i * 22, 8 + (i % 2) * 7, 27 - (i % 2) * 7);
-  if (t === 'hill') for (let x = 0; x < w; x++) {
-    const top = sky - Math.round(7 + 6 * Math.sin(x / 15));
-    for (let y = top; y <= sky; y++) plot(x, y, y === top ? '777' : '444');
-  }
-  if (t === 'waste') for (let i = 0; i < 9; i++) crater(plot, 8 + ((i * 37) % w), sky + 10 + ((i * 29) % (h - sky - 12)), 2 + (i % 3));
-  if (t === 'camp') for (let y = 0; y < 24; y++) for (let x = 0; x < 50; x++) {
-    if (Math.hypot((x - 25) / 25, (y - 24) / 24) <= 1) plot(x + 35, y + sky - 23, x < 20 ? '555' : x < 36 ? '444' : '333');
-  }
-  return ctx.canvas;
-}
