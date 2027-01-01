@@ -1,9 +1,10 @@
-import { attackTargets, matchup, resolve } from '../core/combat';
+import { attackTargets, matchup, resolve, type Matchup } from '../core/combat';
 import { nextActions } from '../core/ai';
 import { apply, type Action, type GameEvent } from '../core/game';
 import { sameHex, type Hex } from '../core/hex';
 import { canMove, hexKey, reachable, unloadHexes, type Reach } from '../core/movement';
 import { createGame, defOf, factoryAt, forces, getUnit, inMap, terrainAt, TURN_LIMIT, unitAt, type Factory, type GameState, type Unit } from '../core/state';
+import { currentTip, hasLessons, learn, type Look, type Shown, type TutorState } from '../core/tutor';
 import { MAPS, type MapDef } from '../data/maps';
 import { STAGES, type Stage, type StoryPage } from '../data/stages';
 import { TERRAIN } from '../data/terrain';
@@ -39,10 +40,14 @@ const DEBUG_TAP_GAP = 1000;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
 const BANNER_MS = 1100;
+const TUTOR_LABEL = 'チュートリアル';
+/** 説明の小窓の、画面の左右からのすき間。 */
+const TIP_X = 2;
+const tipHeight = (tip: Shown): number => tip.lines.length * 12 + 8;
 /** 全滅した部隊が、地図の上で点滅してから爆発し、消えるまで。 */
 const DOOM = { blink: 360, blast: 800, gap: 160 } as const;
 
-export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end' | 'debug';
+export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end' | 'debug' | 'tip';
 
 interface Selection {
   unit: Unit;
@@ -90,7 +95,17 @@ export class App {
   private inspect: Selection | null = null;
   private menu: Menu | null = null;
   /** 攻撃の予想の小窓と、その相手の場所。 */
-  private forecast: { menu: Menu; target: Hex } | null = null;
+  private forecast: { menu: Menu; target: Hex; matchup: Matchup } | null = null;
+  /** 移動のあとなど、1つの部隊について尋ねる小窓。 */
+  private unitMenu: { menu: Menu; unit: Unit } | null = null;
+  /** 中を見せている工場の小窓。 */
+  private factoryMenu: { menu: Menu; factory: Factory } | null = null;
+  /** この戦いの説明の進み具合。付けるかを選ぶまでは null。 */
+  private tutor: TutorState | null = null;
+  /** 今見せている説明と、そのときの場面。場面が変わるまで使い回す。 */
+  private guide: { key: readonly unknown[]; shown: Shown | null; y: number } = { key: [], shown: null, y: 0 };
+  /** 光っている場所ではない所を選んだ時刻。 */
+  private missed = -Infinity;
   private anim: Anim | null = null;
   /** アニメーション中に地図から隠すユニット。 */
   private hidden = -1;
@@ -170,6 +185,7 @@ export class App {
   /** touch なら、指を離したあとも端のスクロールが続かないように、位置を覚えない。 */
   pointerMove(x: number, y: number, touch = false): void {
     this.pointer = touch ? null : { x, y };
+    if (this.onTip(x, y)) { this.pointer = null; return; } // × を狙う間に地図が動かないようにする
     if (this.menu) {
       const i = this.menu.itemAt(x, y);
       if (i >= 0 && i !== this.menu.index) {
@@ -193,6 +209,7 @@ export class App {
       return this.story!.click(x, y);
     }
     if (this.skipAnim()) return;
+    if (this.onTip(x, y)) return this.closeTip();
     this.pointerMove(x, y, touch);
     if (this.tapLogo(x, y)) return;
     if (this.menu) {
@@ -223,6 +240,10 @@ export class App {
     this.pointer = null; // キー操作中はマウスの位置で地図を動かさない
     if (this.anim) {
       if (b === 'confirm' || b === 'cancel') this.skipAnim();
+      return;
+    }
+    if (b === 'tip') {
+      if (this.tip) this.closeTip();
       return;
     }
     if (b === 'debug') {
@@ -327,6 +348,12 @@ export class App {
     const h = this.cursor;
     const here = unitAt(this.state, h);
     const sel = this.selection;
+    const { tip } = this;
+    if (tip?.strict && !tip.at.some((x) => sameHex(x, h))) {
+      this.sound.play('cancel');
+      this.missed = this.now;
+      return;
+    }
     if (sel) {
       const target = sel.targets.find((t) => sameHex(t.pos, h));
       if (target) return this.openForecast(sel.unit, target);
@@ -369,6 +396,7 @@ export class App {
       { label: '積荷を降ろす', run: () => { close(); this.selectUnload(u); } },
       { label: '閉じる', run: close },
     ], close, this.beside(u.pos));
+    this.unitMenu = { menu: this.menu, unit: u };
   }
 
   /** 攻撃後の再移動を選んでいるバギーを、その場で行動終了にする。 */
@@ -407,6 +435,7 @@ export class App {
       }),
       { label: '閉じる', run: close },
     ], close);
+    this.factoryMenu = { menu: this.menu, factory: f };
   }
 
   private select(u: Unit): void {
@@ -438,7 +467,10 @@ export class App {
   }
 
   private dispatch(action: Action): GameEvent[] {
-    const out = apply(this.state, action);
+    const before = this.state;
+    const out = apply(before, action);
+    // 待機は移動の続きなので、見せたばかりの説明を終わりにしない
+    if (this.tutor && before.side !== this.ai && action.type !== 'wait') this.tutor = learn(this.map, this.tutor, this.guide.shown?.tip ?? null, out.events, before);
     this.setState(out.state);
     return out.events;
   }
@@ -446,9 +478,13 @@ export class App {
   /** 状態を変えるたびに保存し、いつ閉じても続きから遊べるようにする。 */
   private setState(state: GameState): void {
     this.state = state;
-    this.store({ map: this.map, ai: this.ai, state });
+    this.keepBattle();
     // 結果の画面を見る前に閉じても、勝った記録が残るようにする
     if (state.result?.winner === 0 && this.stage) this.recordWin(this.stage.map.id, state.turn);
+  }
+
+  private keepBattle(): void {
+    this.store({ map: this.map, ai: this.ai, state: this.state, ...(this.tutor && { tutor: this.tutor }) });
   }
 
   /** 途中の戦いを保存する。null なら消す。 */
@@ -547,6 +583,7 @@ export class App {
       items.unshift({ label: '攻撃', run: () => { close(); if (targets.length === 1) this.openForecast(u, targets[0]); else this.select(u); } });
     }
     this.menu = new Menu([], items, revert, this.beside(u.pos));
+    this.unitMenu = { menu: this.menu, unit: u };
   }
 
   private openForecast(a: Unit, d: Unit): void {
@@ -568,7 +605,7 @@ export class App {
       { label: 'やめる', run: close },
     ], close, (_, h) => ({ x: (SCREEN_W - 190) / 2, y: top - h - 3 >= 2 ? Math.max(2, Math.min(18, top - h - 3)) : Math.max(108, top + HEX_H + 3) }));
     this.menu = menu;
-    this.forecast = { menu, target: d.pos };
+    this.forecast = { menu, target: d.pos, matchup: m };
   }
 
   private attack(a: Unit, d: Unit): void {
@@ -701,6 +738,7 @@ export class App {
     this.ai = battle.ai;
     this.map = battle.map;
     this.state = battle.state;
+    this.tutor = battle.tutor ?? null;
     this.enterGame();
     if (this.state.result) this.showResult();
     else this.beginPhase();
@@ -829,6 +867,7 @@ export class App {
 
   private startGame(map: MapDef): void {
     this.map = map.id;
+    this.tutor = null;
     this.setState(createGame(map, Date.now() | 0));
     this.enterGame();
     this.beginPhase();
@@ -856,7 +895,102 @@ export class App {
     if (this.aiTurn) return this.banner(`第${turn}ターン  ${SIDE_NAMES[side]}の番`, 'phase');
     this.sound.play('phase');
     const close = () => { this.menu = null; };
+    if (turn === 1 && !this.tutor && this.teachable) return this.askTutor();
     this.menu = new Menu([`第${turn}ターン`, `${SIDE_NAMES[side]}の番です`], [{ label: '開始', run: close }], close);
+  }
+
+  // ---- 説明（チュートリアル） ----
+
+  /** 説明のある面を、敵AIと戦っているか。 */
+  private get teachable(): boolean {
+    return this.ai === 1 && hasLessons(this.map);
+  }
+
+  /** 面の始まりに、説明を付けるかを選んでもらう。勝ったことのある面では「付けない」を先に選んでおく。 */
+  private askTutor(): void {
+    const start = (on: boolean) => () => {
+      this.menu = null;
+      this.tutor = { on, seen: [] };
+      this.keepBattle();
+    };
+    const won = this.progress.cleared[this.map] !== undefined;
+    this.menu = new Menu(['第1ターン', 'チュートリアルを付けますか？'], [
+      { label: '付ける', detail: '説明を見ながら戦う', run: start(true) },
+      { label: '付けない', detail: 'すぐに戦う', run: start(false) },
+    ], start(!won));
+    this.menu.index = won ? 1 : 0;
+  }
+
+  /** 戦いの途中で切り替える。付け直したら、初めから見せる。 */
+  private toggleTutor(): void {
+    this.tutor = { on: !this.tutor?.on, seen: [] };
+    this.keepBattle();
+    this.openSystemMenu();
+    this.menu!.select(this.menu!.items.findIndex((x) => x.label === TUTOR_LABEL));
+  }
+
+  /** 今の場面に合う説明。 */
+  private get tip(): Shown | null {
+    if (!this.tutor?.on || !this.teachable || this.scene !== 'game' || this.anim || this.aiTurn || this.state.result) return null;
+    const { menu, selection, state, tutor } = this;
+    const asked = menu && this.unitMenu?.menu === menu ? this.unitMenu.unit : null;
+    const factory = menu && this.factoryMenu?.menu === menu ? this.factoryMenu.factory : null;
+    const aim = menu && this.forecast?.menu === menu ? this.forecast : null;
+    if (menu && !asked && !factory && !aim) return null; // ほかの小窓とは重ねない
+    const key = [state, selection, menu, tutor];
+    if (key.some((x, i) => x !== this.guide.key[i])) {
+      const look: Look = {
+        state, factory, side: 0,
+        picked: asked ?? selection?.unit ?? null,
+        asking: asked !== null,
+        forecast: aim && { target: unitAt(state, aim.target)!, matchup: aim.matchup },
+        ready: state.units.filter((u) => u.side === 0 && this.isActive(u)).length,
+      };
+      const shown = currentTip(this.map, tutor, look);
+      if (shown?.strict) this.focus(shown.at[0]);
+      this.guide = { key, shown, y: shown ? this.tipY(shown) : 0 };
+    }
+    return this.guide.shown;
+  }
+
+  /** 説明を置く高さ。地図の上端、下端、小窓のすぐ上か下のうち、小窓や選ぶ場所に重ならない所。 */
+  private tipY(shown: Shown): number {
+    const h = tipHeight(shown);
+    const { menu, selection } = this;
+    const [top, bottom] = [VIEW.y + 1, VIEW.y + VIEW.h - h - 1];
+    const spots = [bottom, top, ...(menu ? [menu.y + menu.h + 1, menu.y - h - 1].filter((y) => y >= top && y <= bottom) : [])];
+    const hexes = [this.cursor, ...shown.at, ...(selection ? [selection.unit.pos, ...selection.targets.map((t) => t.pos)] : [])];
+    const cost = (y: number): number => {
+      const over = menu ? Math.max(0, Math.min(y + h, menu.y + menu.h) - Math.max(y, menu.y)) * 100 : 0;
+      return over + hexes.filter((x) => {
+        const at = hexY(x) - this.camera.y + VIEW.y;
+        return at < y + h && at + HEX_H > y;
+      }).length;
+    };
+    return spots.reduce((best, y) => (cost(y) < cost(best) ? y : best));
+  }
+
+  private onTip(x: number, y: number): boolean {
+    const { tip } = this;
+    return tip !== null && !this.menu?.contains(x, y) && x >= TIP_X && x < SCREEN_W - TIP_X && y >= this.guide.y && y < this.guide.y + tipHeight(tip);
+  }
+
+  /** 今の説明をとばす。 */
+  private closeTip(): void {
+    this.sound.play('cancel');
+    this.tutor = { on: true, seen: [...this.tutor!.seen, this.tip!.tip.id] };
+    this.keepBattle();
+  }
+
+  private drawTip(ctx: Ctx): void {
+    const { tip } = this;
+    if (!tip) return;
+    const { y } = this.guide;
+    const h = tipHeight(tip);
+    panel(ctx, TIP_X, y, SCREEN_W - TIP_X * 2, h);
+    frame(ctx, this.now - this.missed < 400 ? '777' : '770', TIP_X, y, SCREEN_W - TIP_X * 2, h);
+    tip.lines.forEach((l, i) => text(ctx, l, TIP_X + 7, y + 4 + i * 12, '777'));
+    text(ctx, '×', SCREEN_W - TIP_X - 5, y + 2, '770', 'right');
   }
 
   private endPhase(): void {
@@ -886,6 +1020,7 @@ export class App {
       { label: 'ターン終了', run: () => this.confirmEndPhase() },
       { label: '次の部隊へ', run: () => { close(); this.nextUnit(); } },
       ...(stage ? [{ label: '作戦', run: () => this.openPlan(stage) }] : []),
+      ...(this.teachable ? [{ label: TUTOR_LABEL, detail: this.tutor?.on ? '入' : '切', run: () => this.toggleTutor() }] : []),
       { label: '遊び方', run: () => this.openHelp() },
       { label: '音の設定', run: () => this.openSound(() => this.openSystemMenu()) },
       { label: '中断', detail: this.trial ? '保存しない' : 'タイトルへ', run: () => this.suspend() },
@@ -1099,6 +1234,7 @@ export class App {
     if (!this.anim?.fullScreen) this.anim?.draw(ctx, now - this.anim.start);
     this.drawBars(ctx);
     if (this.anim?.fullScreen) this.anim.draw(ctx, now - this.anim.start);
+    this.drawTip(ctx);
     this.menu?.draw(ctx);
   }
 
@@ -1125,6 +1261,7 @@ export class App {
     if (sel) at(hexOverlay('770', false, true), sel.unit.pos);
     const blink = Math.floor(this.now / 250) % 2 === 0;
     for (const t of sel?.targets ?? []) at(hexOverlay(blink ? '711' : '733', false, true), t.pos);
+    if (!blink) for (const h of this.tip?.at ?? []) at(hexOverlay('770', false, true), h);
     // 到達できる場所にカーソルを置くと通り道を示す
     const path = this.selection?.reach.get(hexKey(this.cursor))?.path ?? [];
     for (const h of path.slice(1)) rect(ctx, '777', hexX(h) - this.camera.x + 11, hexY(h) - this.camera.y + VIEW.y + 9, 2, 2);
