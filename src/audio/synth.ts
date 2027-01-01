@@ -14,6 +14,8 @@ const wave = (f: (i: number) => number): Float32Array => {
   return Float32Array.from(steps, (v) => v - mean);
 };
 const sin = (x: number): number => Math.sin(x * Math.PI * 2);
+/** 倍音の強さから波の形を作る。 */
+const harmonics = (levels: readonly number[]) => (x: number): number => levels.reduce((sum, v, k) => sum + v * sin((k + 1) * x), 0);
 
 export const WAVES = {
   sine: wave((x) => sin(x)),
@@ -26,6 +28,11 @@ export const WAVES = {
   bell: wave((x) => sin(x) + 0.45 * sin(4 * x) + 0.2 * sin(7 * x)),
   /** 遠くの合唱やオルガンふう */
   choir: wave((x) => sin(x) + 0.35 * sin(2 * x) + 0.18 * sin(3 * x) + 0.08 * sin(4 * x)),
+  /** ここから4つは、管弦楽ふうの曲に使う。 */
+  strings: wave(harmonics([1, 0.6, 0.45, 0.3, 0.22, 0.15, 0.1, 0.06])),
+  flute: wave(harmonics([1, 0.28, 0.1, 0.03])),
+  horn: wave(harmonics([1, 0.65, 0.35, 0.16, 0.07])),
+  harp: wave(harmonics([1, 0.35, 0.2, 0.08, 0.04])),
   /** 太い低音 */
   bass: wave((x) => sin(x) + 0.55 * sin(2 * x) + 0.3 * sin(3 * x) + 0.1 * sin(6 * x)),
 } as const;

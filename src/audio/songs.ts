@@ -1,8 +1,10 @@
+import { LIBERATION, renderScore, type Score } from './orchestra';
 import { addNote, bassOf, chordTones, hzOf, parseMml, RATE, type Instrument } from './synth';
 
 /**
  * 曲はすべてこのゲームのために書いたもの。休まず刻む低音と太鼓の上に、短い節をくり返す。
  * 低い金管の節と、調の外へずれる短調の和音で、重く張りつめた空気にする。
+ * 月面解放軍の番だけは、管弦楽ふうの曲として orchestra.ts に分けてある。
  */
 export interface Song {
   bpm: number;
@@ -67,21 +69,7 @@ export const SONGS = {
     stabs: ['x.....x.....x...', 'x.....x...x.x...'],
     bass: ['0020002000200030', '0020002000203020'], drums: ['k..rs..k..k.s..r', 'k..rs..k..k.s.tt'], hats: ['hhhhhhhhhhhhhhhh'],
   },
-  /** 月面解放軍の番「奪われた街へ」。低い金管の行進。短調のまま調がずれ、落ち着く先を見せない。 */
-  liberation: {
-    bpm: 130, loop: true,
-    chords: 'Em Em Em F Em Em Gm F+ Am Am Cm Cm Em Em B- B Em Gm Em Gm Am F F+ B',
-    lead: `
-      o4 e4. e f+ g4. | o4 f+4 e4 <b2 | o4 e4. e g b4. | o4 a2 f4 r4 |
-      o4 e4. e f+ g4. | o4 b4 a4 g2 | o4 b-4. a g4 >d4 | o5 c+2 <a+2 |
-      o5 c r c <b a4 e4 | o4 a4. b >c2 | o5 e- r e- d c4 <g4 | o5 c4. d e-2 |
-      o5 e4. d <b4 g4 | o4 b2 e4 r4 | o5 d4. c <b-4 f4 | o4 b2 f+4 d+4 |
-      o4 e e r e <b4 >e4 | o4 g g r g d4 g4 | o4 b b r b g4 b4 | o5 d d r d <b-4 >d4 |
-      o5 e2 c4 <a4 | o5 c2 <a4 f4 | o4 a+4. >c+ <f+2 | o4 b2 r2`,
-    leadInst: horn, echo: 0.25, pad: { ...pad, volume: 10 }, arp: ['0...1...2...1...'], arpInst: { ...glass, volume: 6 },
-    stabs: ['x...x.x.....x...', 'x...x.x...x.x...'],
-    bass: ['0.000.0.0.000.0.', '0.000.0.0.000.3.'], drums: ['k.r.s.rrk.k.s.r.', 'k.r.s.rrk.k.s.tt'], hats: ['h...h.h.h...h.h.'],
-  },
+  liberation: LIBERATION,
   /** 面の始まりの物語「出撃前夜」。動かない低音の上で、遠い信号が左右に行き来する。 */
   briefing: {
     bpm: 102, loop: true,
@@ -132,7 +120,7 @@ export const SONGS = {
     leadInst: bell, echo: 0.4, pad, arp: ['0.1.2.1.0.1.2.1.', '0.1.2.1.0.1.2.1.', '0.1.2.3.........', REST], arpInst: glass,
     bass: ['0-------0-------', '0-------0-------', '0-----------....', REST], drums: [REST], hats: [REST],
   },
-} satisfies Record<string, Song>;
+} satisfies Record<string, Song | Score>;
 export type SongName = keyof typeof SONGS;
 
 const DRUM: Record<string, { inst: Instrument; hz: number; hzTo: number; length: number }> = {
@@ -148,11 +136,12 @@ const DRUM: Record<string, { inst: Instrument; hz: number; hzTo: number; length:
 
 const barsOf = (chords: string): number => chords.split(' ').length;
 /** 出だしの長さ（秒）。くり返すときは、ここへ戻る。 */
-export const introOf = (s: Song): number => (s.intro ? (barsOf(s.intro.chords) * 4 * 60) / s.bpm : 0);
-export const secondsOf = (s: Song): number => introOf(s) + (barsOf(s.chords) * 4 * 60) / s.bpm;
+export const introOf = (s: Song | Score): number => ('intro' in s && s.intro ? (barsOf(s.intro.chords) * 4 * 60) / s.bpm : 0);
+export const secondsOf = (s: Song | Score): number => introOf(s) + (barsOf(s.chords) * 4 * 60) / s.bpm;
 
 /** 曲を左右の音の列にする。少しずつ区切って返すので、呼ぶ側は画面を止めずに進められる。 */
-export function* renderSong(s: Song): Generator<undefined, [Float32Array, Float32Array]> {
+export function* renderSong(s: Song | Score): Generator<undefined, [Float32Array, Float32Array]> {
+  if ('leads' in s) return yield* renderScore(s);
   const size = Math.round(secondsOf(s) * RATE);
   const out: [Float32Array, Float32Array] = [new Float32Array(size), new Float32Array(size)];
   if (s.intro) yield* renderPart(out, { ...s, ...s.intro, loop: false });
