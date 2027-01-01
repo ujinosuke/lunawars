@@ -130,6 +130,11 @@ describe('攻撃', () => {
     expect(() => apply(s, { type: 'wait', unit: 0 })).toThrow();
     expect(getUnit(act(near, { type: 'wait', unit: 0 }, END, END), 0).finished).toBe(false);
   });
+  it('バギーは攻撃後に停止すると、その番はもう動けない', () => {
+    const s = act(setup([[0, 'buggy', 4, 4], [1, 'fortress', 4, 3]]), { type: 'attack', unit: 0, target: 1 }, { type: 'wait', unit: 0 });
+    expect(() => apply(s, move(0, 4, 5))).toThrow();
+    expect(getUnit(act(s, END, END, move(0, 4, 5)), 0).pos).toEqual({ c: 4, r: 5 });
+  });
   it('攻撃した戦車はもう動けない', () => {
     const s = apply(setup([[0, 'tank', 4, 4], [1, 'heavy', 4, 3]]), { type: 'attack', unit: 0, target: 1 }).state;
     expect(() => apply(s, { type: 'move', unit: 0, to: { c: 4, r: 5 } })).toThrow();
@@ -264,6 +269,16 @@ describe('部隊の性能', () => {
   it('砲撃バギーは地上を2マス先だけ、航空機は隣を撃つ', () => {
     const s = setup([[0, 'rocketBuggy', 4, 4], [1, 'tank', 4, 3], [1, 'tank', 4, 2], [1, 'tank', 4, 1], [1, 'fighter', 4, 5]]);
     expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([2, 4]);
+  });
+  it('砲撃バギーは移動してから2マス先を撃ち、残りの移動力でまた動ける', () => {
+    let s = act(setup([[0, 'rocketBuggy', 0, 4], [1, 'tank', 5, 4], [0, 'artillery', 8, 4]]), move(0, 3, 4));
+    expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([1]);
+    s = apply(s, { type: 'attack', unit: 0, target: 1 }).state;
+    expect(getUnit(s, 0)).toMatchObject({ count: 8, attacked: true, spent: 3 }); // 反撃は受けない
+    expect(Math.max(...[...reach(s, 0).values()].map((x) => x.cost))).toBe(3);
+    s = act(s, move(0, 0, 4));
+    expect(() => apply(s, move(0, 1, 4))).toThrow();
+    expect(() => apply(s, { type: 'attack', unit: 0, target: 1 })).toThrow();
   });
   it('対空ミサイル車は航空機だけを射程2〜5で撃つ', () => {
     const s = setup([[0, 'samCar', 4, 7], [1, 'fighter', 4, 6], [1, 'fighter', 4, 2], [1, 'tank', 4, 4], [1, 'fighter', 4, 1]]);
@@ -429,6 +444,13 @@ describe('経験値', () => {
 });
 
 describe('全滅の判定', () => {
+  it('攻撃力のない輸送機と地雷だけが残ったら全滅。輸送機の積荷が戦えるなら続く', () => {
+    const s = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'airlifter', 8, 0], [1, 'mine', 8, 2], [1, 'tank', 8, 4]]);
+    const attack = { type: 'attack', unit: 0, target: 1 } as const;
+    const gone = { ...s, units: s.units.filter((u) => u.type !== 'tank') };
+    expect(act(gone, attack).result).toEqual({ winner: 0, reason: 'annihilation' });
+    expect(act(edit(gone, 2, { cargo: getUnit(s, 4) }), attack).result).toBeNull();
+  });
   it('地雷だけが残っても全滅。積荷と自軍工場の部隊は戦力に数える', () => {
     const s = setup([[0, 'heavy', 4, 3], [1, 'infantry', 4, 4, 1], [1, 'mine', 8, 0]]);
     const attack = { type: 'attack', unit: 0, target: 1 } as const;

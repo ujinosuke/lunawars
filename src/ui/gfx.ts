@@ -1,4 +1,5 @@
 import font from '../assets/font.json';
+import { MAX_EXP } from '../data/units';
 
 export const SCREEN_W = 256;
 export const SCREEN_H = 224;
@@ -41,7 +42,16 @@ const GLYPH_BYTES = (font.w * font.h) / 8;
 const glyphCache = new Map<string, HTMLCanvasElement>();
 
 const glyphIndex = (ch: string): number => index.get(ch) ?? index.get('?')!;
-const glyphWidth = (ch: string): number => parseInt(font.widths[glyphIndex(ch)], 16);
+
+/** 文字列にまぜて使う、赤い小さな「max」。色の指定にかかわらず赤で描く。 */
+export const MAX_MARK = '\ue000';
+const MAX_ART = ['####..##..#.#', '#.#.#...#.#.#', '#.#.#.###..#.', '#.#.#.#.#.#.#', '#.#.#.###.#.#'];
+const MAX_RED: Color = '722';
+
+/** 経験値の表示。0なら空、上限なら max を添える。 */
+export const expText = (n: number): string => (n > 0 ? `★${n}${n >= MAX_EXP ? MAX_MARK : ''}` : '');
+
+const glyphWidth = (ch: string): number => ch === MAX_MARK ? MAX_ART[0].length + 2 : parseInt(font.widths[glyphIndex(ch)], 16);
 
 export const textWidth = (s: string): number => [...s].reduce((w, ch) => w + glyphWidth(ch), 0);
 
@@ -49,7 +59,12 @@ function glyph(ch: string, color: Color): HTMLCanvasElement {
   const key = color + ch;
   const cached = glyphCache.get(key);
   if (cached) return cached;
-  const g = makeCanvas(font.w, font.h);
+  const g = makeCanvas(Math.max(font.w, glyphWidth(ch)), font.h);
+  if (ch === MAX_MARK) {
+    MAX_ART.forEach((row, y) => [...row].forEach((dot, x) => { if (dot === '#') rect(g, MAX_RED, x + 1, y + 5, 1, 1); }));
+    glyphCache.set(key, g.canvas);
+    return g.canvas;
+  }
   g.fillStyle = css(color);
   const base = glyphIndex(ch) * GLYPH_BYTES * 8;
   for (let i = 0; i < font.w * font.h; i++) {

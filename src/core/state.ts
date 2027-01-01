@@ -114,10 +114,13 @@ export function getUnit(s: GameState, id: number): Unit {
 
 export const defOf = (u: Unit) => UNITS[u.type];
 
-/** side の戦力。積まれた部隊と自軍工場の部隊も含み、地雷は含まない。0になると全滅。 */
+/**
+ * side の戦力。攻撃力のある部隊だけを、積荷と自軍工場の中も含めて数える。
+ * 0になると、地雷や輸送機が残っていても全滅とみなす。
+ */
 export function forces(s: GameState, side: Side): Unit[] {
   const stored = s.factories.flatMap((f) => (f.owner === side ? f.units : []));
   return [...s.units.filter((u) => u.side === side), ...stored]
     .flatMap((u) => (u.cargo ? [u, u.cargo] : [u]))
-    .filter((u) => u.type !== 'mine');
+    .filter((u) => defOf(u).ground !== null || defOf(u).air !== null);
 }

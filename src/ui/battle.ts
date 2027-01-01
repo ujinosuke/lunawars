@@ -6,7 +6,7 @@ import { EXP_PERCENT, MAX_EXP, type Side } from '../data/units';
 import { ART_H, ART_W } from './art';
 import { backdrop } from './backdrop';
 import { planBattle, type BattlePlan, type Shot } from './battlePlan';
-import { css, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, type Color, type Ctx } from './gfx';
+import { expText, MAX_MARK, css, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, type Color, type Ctx } from './gfx';
 import { battleSprite, SIDE_COLORS } from './sprites';
 
 const VIEW = { y: 29, w: 127, h: 126 };
@@ -299,8 +299,8 @@ export class BattleScene {
     const gain = expAfter - unit.exp;
     const shown = this.expShown(team, now);
     panel(ctx, x, y, w, 46);
-    text(ctx, '経験値', x + 7, y + 4, '777');
-    text(ctx, gain > 0 ? `+${gain}` : unit.exp === MAX_EXP ? '最大' : '+0', x + w - 7, y + 4, gain > 0 ? '770' : '355', 'right');
+    text(ctx, `経験値${shown >= MAX_EXP ? MAX_MARK : ''}`, x + 7, y + 4, '777');
+    text(ctx, gain > 0 ? `+${gain}` : unit.exp === MAX_EXP ? '' : '+0', x + w - 7, y + 4, gain > 0 ? '770' : '355', 'right');
     for (let i = 0; i < MAX_EXP; i++) {
       const fresh = i >= unit.exp && i < shown;
       const color = i >= shown ? '233' : fresh && now - this.starAt(team, i) < 160 ? '777' : fresh ? '772' : '750';
@@ -334,7 +334,7 @@ export class BattleScene {
     rect(ctx, c.d, ox, 0, VIEW.w, 2);
     text(ctx, def.name, ox + 4, 3, c.l);
     const stars = this.expShown(team, now);
-    if (stars > 0) text(ctx, `★${stars}`, ox + VIEW.w - 30, 3, '770', 'right');
+    if (stars > 0) text(ctx, expText(stars), ox + VIEW.w - 30, 3, '770', 'right');
     text(ctx, `${def.kind} ${team.role}`, ox + 4, 15, '566');
     panel(ctx, ox + VIEW.w - 27, 4, 25, 21);
     bigDigit(ctx, alive, ox + VIEW.w - 19, 7, fresh ? '777' : alive <= 3 ? '742' : c.l);
@@ -365,7 +365,7 @@ export class BattleScene {
     };
     row('地形', stats.terrain, terrainOn, STEP_AT[0], ox + 6);
     row('支援', stats.support, supportOn, STEP_AT[1], ox + 68);
-    if (unit.exp > 0) text(ctx, `経験★${unit.exp} 与える損害×${EXP_PERCENT[unit.exp] / 100}`, ox + 6, y + 38, '770');
+    if (unit.exp > 0) text(ctx, `経験${expText(unit.exp)} ${unit.exp >= MAX_EXP ? '' : '与える'}損害×${EXP_PERCENT[unit.exp] / 100}`, ox + 6, y + 38, '770');
     else if (!team.fires) text(ctx, this.m.indirect ? '反撃できない' : '武器が届かない', ox + 6, y + 38, '355');
     frame(ctx, c.d, ox, y, VIEW.w, 53);
   }

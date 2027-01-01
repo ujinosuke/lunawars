@@ -14,7 +14,7 @@ import { openCloud } from '../save/cloud';
 import { browserStorage, Slot } from '../save/slot';
 import { ART_W } from './art';
 import { BattleScene, type Cue } from './battle';
-import { css, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { css, expText, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
 import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, renderTerrain, worldSize } from './tiles';
@@ -54,7 +54,7 @@ interface Anim {
 /** タイトルの地平線に並べる部隊。 */
 const PARADE: readonly UnitTypeId[] = ['tank', 'heavyInfantry', 'buggy', 'fortress', 'artillery', 'airlifter'];
 
-const exp = (u: Unit): string => (u.exp > 0 ? `★${u.exp}` : '');
+const exp = (u: Unit): string => expText(u.exp);
 
 const rangeText = (w: Weapon): string => (w.range[0] === w.range[1] ? `${w.range[1]}` : `${w.range[0]}-${w.range[1]}`);
 
@@ -196,6 +196,7 @@ export class App {
     }
     if (this.scene === 'title' || this.aiTurn) return;
     this.sound.play('cancel');
+    if (this.stopAfterAttack()) return;
     if (this.selection || this.inspect) {
       this.clearSelection();
     } else if (this.undo) {
@@ -228,6 +229,7 @@ export class App {
       if (target) return this.openForecast(sel.unit, target);
       const reach = sel.reach.get(hexKey(h));
       if (reach) return sel.unloading ? this.unload(sel.unit, reach) : this.moveUnit(sel.unit, reach);
+      if (here?.id === sel.unit.id && this.stopAfterAttack()) return;
       this.clearSelection();
       if (!here || here.id === sel.unit.id) return;
     }
@@ -264,6 +266,15 @@ export class App {
       { label: '積荷を降ろす', run: () => { close(); this.selectUnload(u); } },
       { label: '閉じる', run: close },
     ], close, this.beside(u.pos));
+  }
+
+  /** 攻撃後の再移動を選んでいるバギーを、その場で行動終了にする。 */
+  private stopAfterAttack(): boolean {
+    const sel = this.selection;
+    if (!sel?.unit.attacked || sel.unloading) return false;
+    this.clearSelection();
+    this.dispatch({ type: 'wait', unit: sel.unit.id });
+    return true;
   }
 
   private selectUnload(u: Unit): void {
@@ -680,13 +691,14 @@ export class App {
     const pages = [
       ['勝利条件と戦い方',
         '敵の司令塔を歩兵で占領するか、',
-        '敵を全滅させれば勝ち（地雷は数えない）',
+        '敵の攻撃できる部隊をなくせば勝ち',
         '敵の隣（ZOC）に入ると必ず止まる',
         '両側から挟むと包囲。敵の攻防が半減',
         '目標の隣に味方がいると攻撃支援',
         '自走砲や固定砲は、動かずに離れた敵を撃つ',
         '移動後に攻撃しなければ、その番は終了',
         'バギーは攻撃後に残りの移動力で動ける',
+        '砲撃バギーは、移動後も2マス先を撃てる',
         '戦うほど★が増え、与える損害が増える'],
       ['工場と輸送',
         '歩兵系は工場を占領でき、中の部隊も得る',
@@ -924,7 +936,7 @@ export class App {
     if (sel) {
       if (factoryAt(this.state, sel.unit.pos)) return '配置する場所を選ぶ  戻す/X: 取消';
       if (sel.unloading) return '降ろす場所を選ぶ  戻す/X: 取消';
-      if (sel.unit.attacked) return '残りの移動力で動けます  戻す/X: 動かない';
+      if (sel.unit.attacked) return '残りの移動力で動けます  戻す/X: 停止';
       if (sel.targets.length > 0 && sel.reach.size > 0) return '行き先か、赤い敵を選ぶ  戻す/X: 取消';
       return sel.targets.length > 0 ? '攻撃する敵を選ぶ  戻す/X: 取消' : '行き先を選ぶ  戻す/X: 取消';
     }

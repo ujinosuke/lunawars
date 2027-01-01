@@ -24,6 +24,9 @@ export const weaponAgainst = (attacker: Unit, target: Unit): Weapon | null =>
 
 export const isIndirect = (w: Weapon): boolean => w.range[1] > 1;
 
+/** w を、移動した番にも撃てるか。 */
+export const canMoveAndFire = (u: Unit, w: Weapon): boolean => !isIndirect(w) || defOf(u).shootAfterMove === true;
+
 /** at にいるとして target を撃てるか。手番や行動済みは見ない。 */
 export function inRange(attacker: Unit, target: Unit, at: Hex = attacker.pos): boolean {
   const w = weaponAgainst(attacker, target);
@@ -35,7 +38,7 @@ export function inRange(attacker: Unit, target: Unit, at: Hex = attacker.pos): b
 export function canAttack(s: GameState, attacker: Unit, target: Unit): boolean {
   if (s.result || attacker.side !== s.side || attacker.attacked || attacker.finished) return false;
   if (!inRange(attacker, target)) return false;
-  return !(attacker.moved && isIndirect(weaponAgainst(attacker, target)!));
+  return !attacker.moved || canMoveAndFire(attacker, weaponAgainst(attacker, target)!);
 }
 
 export const attackTargets = (s: GameState, attacker: Unit): Unit[] =>

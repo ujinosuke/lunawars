@@ -61,6 +61,12 @@ describe('敵AI', () => {
     expect(battles.length).toBe(2);
   });
 
+  it('砲撃バギーは近づいて2マス先から撃ち、離れて番を終える', () => {
+    const { events } = playPhase(setup([[0, 'rocketBuggy', 2, 4], [1, 'heavy', 7, 4]]));
+    const own = events.filter((e) => e.type === 'moved' || e.type === 'battle');
+    expect(own.map((e) => e.type)).toEqual(['moved', 'battle', 'moved']);
+  });
+
   it('勝ち目のない攻撃はしない', () => {
     const { events } = playPhase(setup([[0, 'infantry', 2, 4, 2], [0, 'tank', 0, 1], [1, 'fortress', 4, 4]]));
     expect(events.some((e) => e.type === 'battle' && e.attacker.type === 'infantry')).toBe(false);
