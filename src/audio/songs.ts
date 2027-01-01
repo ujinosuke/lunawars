@@ -61,7 +61,7 @@ export const SONGS = {
     leadInst: { ...bright, volume: 23 }, echo: 0.35, pad: { ...pad, volume: 9 }, arp: ['0...2...1...2...', '0...2...1.2.3...'], arpInst: { ...glass, volume: 9 },
     bass: ['0..0..0.0..0..1.'], drums: ['k...s...k.k.s...', 'k...s...k.k.s...', 'k...s...k.k.s...', 'k...s...k.k.s.tt'], hats: ['h.h.h.h.h.h.h.o.'],
   },
-  /** テラ社軍の番「青い管制塔」 */
+  /** テラ社軍の番「緑の管制塔」 */
   terra: {
     bpm: 116, loop: true,
     chords: 'Cm A- E- B- Cm A- Fm7 G A- B- Cm Cm A- B- G G',

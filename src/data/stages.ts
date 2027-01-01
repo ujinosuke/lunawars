@@ -694,7 +694,7 @@ export const STAGES: readonly Stage[] = [
       { place: 'plain', lines: ['西暦2189年。月の採掘都市ルナリアは、', '地球の燃料の半分を掘り出していた。'] },
       { place: 'factory', show: [['tank', 1], ['infantry', 1], ['tank', 1]], lines: ['ある朝、テラ社の軍が街に降りた。', '「事故の防止と、資産の保護のため」。', '作業員は、街から締め出された。'] },
       { place: 'mountain', who: 'minato', lines: ['こちら三番坑道、ミナトです。', '班長、聞こえますか。坑道にいた', '班だけが、まだ捕まっていません。'] },
-      { place: 'mountain', who: 'gen', show: [['tank', 0], ['infantry', 0], ['tank', 0]], lines: ['ドーザーに発破用の砲を載せた。', '見てくれは悪いが、ちゃんと走る。', 'ゲンさんの仕事に外れはないぜ。'] },
+      { place: 'mountain', who: 'gen', show: [['tank', 0], ['infantry', 0], ['tank', 0]], lines: ['カブトに発破用の砲を載せた。', '見てくれは悪いが、ちゃんと走る。', 'ゲンさんの仕事に外れはないぜ。'] },
       { place: 'mountain', who: 'minato', lines: ['出口の見張りは、まだ少数です。', '司令塔に歩兵を入れれば勝てます。', '班長、指揮をお願いします。'] },
     ],
     after: [
@@ -707,7 +707,7 @@ export const STAGES: readonly Stage[] = [
     map: ASH_RIDGE,
     before: [
       { place: 'waste', who: 'minato', lines: ['街へ戻るには、灰の尾根を越えます。', '掘りかすを100年積み上げた山で、', '車両が通れる道は北と南だけです。'] },
-      { place: 'mountain', who: 'gen', show: [['heavyInfantry', 0], ['heavy', 0]], lines: ['岩を砕くクラッシャーも連れていけ。', '足は遅いが、正面の殴り合いなら', 'テラ社の戦車にも負けん。'] },
+      { place: 'mountain', who: 'gen', show: [['heavyInfantry', 0], ['heavy', 0]], lines: ['岩を砕くアルテミスも連れていけ。', '足は遅いが、正面の殴り合いなら', 'テラ社の戦車にも負けん。'] },
       { place: 'mountain', who: 'minato', show: [['lightTank', 1], ['tank', 1], ['heavy', 1]], lines: ['数は向こうが上です。', '狭い道で待ち、挟みうちにしましょう。', '歩兵なら、真ん中の山も越えられます。'] },
     ],
     after: [
@@ -721,7 +721,7 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'valley', who: 'minato', show: [['artillery', 1], ['artillery', 1]], lines: ['谷の向こうに、敵の自走砲がいます。', '4マス先まで撃ってきますが、', '隣に入れば、撃つことができません。'] },
       { place: 'factory', who: 'gen', lines: ['北の橋の先にあるのは、', '昔おれが働いていた工場だ。', '中の戦車ごと、返してもらおう。'] },
-      { place: 'bridge', who: 'minato', show: [['bike', 0], ['buggy', 0], ['artillery', 0]], lines: ['こちらにも自走砲と、', '足の速いトロッコとハヤウマがいます。', '橋の上で止まらないでください。'] },
+      { place: 'bridge', who: 'minato', show: [['bike', 0], ['buggy', 0], ['artillery', 0]], lines: ['こちらにも自走砲と、', '足の速いバギーとハヤテがいます。', '橋の上で止まらないでください。'] },
     ],
     after: [
       { place: 'factory', who: 'gen', show: [['artillery', 0], ['buggy', 0]], lines: ['ただいま、だ。', '機械は油をさせば、また動く。', '人間も似たようなもんさ。'] },
@@ -733,8 +733,8 @@ export const STAGES: readonly Stage[] = [
     map: SLEEPING_YARD,
     before: [
       { place: 'factory', who: 'minato', lines: ['中央操車場です。占領の日から、', '工場が3つ、眠ったままです。', '中には、動かせる車両があります。'] },
-      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['真ん中の工場にはマザーロードがいる。', '月でいちばんでかい採掘機だ。', 'あれを先に取られたら、手に負えんぞ。'] },
-      { place: 'plain', who: 'minato', show: [['attacker', 1], ['antiAir', 0], ['interceptor', 0]], lines: ['敵は攻撃機を飛ばしてきます。', 'カザミドリを前の部隊に付けて、', 'ツバメで迎え撃ってください。'] },
+      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['真ん中の工場にはガイアがいる。', '月でいちばんでかい採掘機だ。', 'あれを先に取られたら、手に負えんぞ。'] },
+      { place: 'plain', who: 'minato', show: [['attacker', 1], ['antiAir', 0], ['interceptor', 0]], lines: ['敵は攻撃機を飛ばしてきます。', 'ハロルドを前の部隊に付けて、', 'ハヤブサで迎え撃ってください。'] },
     ],
     after: [
       { place: 'factory', who: 'minato', show: [['fortress', 0], ['tank', 0], ['truck', 0]], lines: ['操車場、取り返しました。', '列車が動きます。これで、', '月のどこへでも仲間を送れます！'] },
@@ -761,8 +761,8 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'plain', who: 'minato', lines: ['鏡の平原です。街に電気を送る、', '太陽の鏡が並んでいた場所です。', '身を隠せる所は、ほとんどありません。'] },
       { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0], ['interceptor', 0]], lines: ['空のことなら任せて。セナだ。', '荷運びの機体に銃を付けてきた。', 'もう、ただの運び屋じゃないよ。'] },
-      { place: 'plain', who: 'sena', show: [['fighter', 1]], lines: ['敵の戦闘機には、ツバメ2機を当てて。', 'クマバチは空中戦が苦手だ。', '戦闘機が落ちるまで下げておいて。'] },
-      { place: 'factory', who: 'gen', show: [['truck', 0], ['truck', 0]], lines: ['歩兵はダンプに積んで運べ。', '工場の手前で降ろせば、', '次の番には中へ入れる。'] },
+      { place: 'plain', who: 'sena', show: [['fighter', 1]], lines: ['敵の戦闘機にはハヤブサ2機を当てて。', 'ホークは空中戦が苦手だ。', '戦闘機が落ちるまで下げておいて。'] },
+      { place: 'factory', who: 'gen', show: [['truck', 0], ['truck', 0]], lines: ['歩兵はトラックに積んで運べ。', '工場の手前で降ろせば、', '次の番には中へ入れる。'] },
     ],
     after: [
       { place: 'plain', who: 'sena', show: [['interceptor', 0], ['attacker', 0]], lines: ['見た？ 空が、静かになった。', '月の空は、もともとこうなんだ。'] },
@@ -774,8 +774,8 @@ export const STAGES: readonly Stage[] = [
     map: SEALED_VEIN,
     before: [
       { place: 'mountain', who: 'minato', lines: ['入口が崩されました！', '後ろには戻れません。', '敵は、山の向こうから来ます。'] },
-      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['あわてるな。ここは鉱山だぞ。', '工場に、操車場から運んだ', 'マザーロードを入れてある。'] },
-      { place: 'mountain', who: 'gen', show: [['mine', 0], ['cannon', 0], ['mine', 0]], lines: ['地雷のフハツと、固定砲のハシラもだ。', '一度置いたら動かせんから、', 'ダンプで運んで、場所を選んで置け。'] },
+      { place: 'factory', who: 'gen', show: [['fortress', 0]], lines: ['あわてるな。ここは鉱山だぞ。', '工場に、操車場から運んだ', 'ガイアを入れてある。'] },
+      { place: 'mountain', who: 'gen', show: [['mine', 0], ['cannon', 0], ['mine', 0]], lines: ['地雷のマインと固定砲のタイタンもだ。', '一度置いたら動かせんから、', 'トラックで運んで、場所を選んで置け。'] },
       { place: 'mountain', who: 'minato', lines: ['道は北と南の2本です。', '狭い所で食い止めてから、', '押し返しましょう。'] },
     ],
     after: [
@@ -789,7 +789,7 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'plain', who: 'minato', lines: ['ルナリアの宇宙港です。', 'ここを取り返せば、地球の本隊は', '街のそばに降りられなくなります。'] },
       { place: 'bridge', who: 'sena', show: [['airlifter', 0], ['heavy', 0]], lines: ['谷を越えるなら、クジラに乗せな。', '戦車でも歩兵でも、ひと飛びさ。', '守りは薄いから、前に出しすぎないで。'] },
-      { place: 'factory', who: 'gen', show: [['samCar', 0], ['antiAir', 0]], lines: ['真ん中の工場には5部隊いる。', 'ここを取ったほうが勝つ。', 'ホシヨミで、空もにらんでおけ。'] },
+      { place: 'factory', who: 'gen', show: [['samCar', 0], ['antiAir', 0]], lines: ['真ん中の工場には5部隊いる。', 'ここを取ったほうが勝つ。', 'メテオで、空もにらんでおけ。'] },
       { place: 'camp', who: 'law', show: [['fighter', 1], ['assault', 1], ['fighter', 1]], lines: ['よく来たな、班長とやら。', '君たちの街は、我が社の資産だ。', '返してほしければ、力で示せ。'] },
     ],
     after: [
@@ -819,7 +819,7 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'factory', who: 'gen', lines: ['見えるか、五つの炉だ。', 'ここで作った燃料が、街の灯も', '地球の灯も、ともしてきた。'] },
       { place: 'factory', who: 'minato', show: [['fortress', 1], ['fighter', 1]], lines: ['炉は全部、工場につながっています。', '中央に要塞戦車、南東に戦闘機。', '全部は守れません。狙いを絞って。'] },
-      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['interceptor', 0]], lines: ['敵の歩兵を先に止めるのも手だよ。', '歩兵がいなけりゃ、工場は取れない。', 'ツバメで、敵の空を押さえておく。'] },
+      { place: 'plain', who: 'sena', show: [['interceptor', 0], ['interceptor', 0]], lines: ['敵の歩兵を先に止めるのも手だよ。', '歩兵がいなけりゃ、工場は取れない。', 'ハヤブサで、敵の空を押さえておく。'] },
     ],
     after: [
       { place: 'factory', who: 'gen', show: [['infantry', 0], ['tank', 0]], lines: ['火は消えてないな。よし。', '炉ってのは、一度消すと', '起こすのに3年かかるんだ。'] },
@@ -832,7 +832,7 @@ export const STAGES: readonly Stage[] = [
     farSide: true,
     before: [
       { place: 'valley', who: 'minato', lines: ['線路が、谷に落ちています。', '本隊が橋をいくつも壊したんです。', '残った橋を渡るしかありません。'] },
-      { place: 'bridge', who: 'gen', show: [['tank', 0], ['artillery', 0]], lines: ['橋の上じゃ、身を隠せんし横にも', '広がれん。先にハッパとオオヅツで', '向こう岸をたたいてから渡れ。'] },
+      { place: 'bridge', who: 'gen', show: [['tank', 0], ['artillery', 0]], lines: ['橋の上じゃ、身を隠せんし横にも', '広がれん。先にセレンとオーディンで', '向こう岸をたたいてから渡れ。'] },
       { place: 'bridge', who: 'sena', show: [['truck', 0], ['airlifter', 0]], lines: ['工場にクジラを1機入れてある。', '谷の向こうへ誰かを降ろせば、', '橋を守る敵を、後ろから挟めるよ。'] },
     ],
     after: [
@@ -863,7 +863,7 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'plain', who: 'minato', lines: ['おはようございます、班長。', '月の長い夜が明けます。', '……敵も味方も、まだ眠っています。'] },
       { place: 'factory', who: 'gen', show: [['tank', 0], ['bike', 0]], lines: ['部隊は全部、2つの工場の中だ。', '1回の番に出せるのは、工場のまわりの', '空いたマスの数まで。順番が大事だぞ。'] },
-      { place: 'factory', who: 'sena', show: [['fighter', 0], ['fortress', 0]], lines: ['真ん中の北の工場に、戦闘機と', 'マザーロードがいる。早い者勝ちさ。', '朝いちばんの競走だね。'] },
+      { place: 'factory', who: 'sena', show: [['fighter', 0], ['fortress', 0]], lines: ['真ん中の北の工場に、戦闘機と', 'ガイアがいる。早い者勝ちさ。', '朝いちばんの競走だね。'] },
     ],
     after: [
       { place: 'plain', who: 'minato', show: [['infantry', 0], ['tank', 0]], lines: ['砲台までの道が開けました。', '街に狙いが定まるまで、', 'あと少ししか時間がありません。'] },
@@ -877,10 +877,10 @@ export const STAGES: readonly Stage[] = [
     before: [
       { place: 'mountain', who: 'minato', show: [['cannon', 1], ['mine', 1], ['cannon', 1]], lines: ['鉄の門です。固定砲が2門、', '射程は2から6。山にはさまれて、', '回り道はほとんどありません。'] },
       { place: 'mountain', who: 'law', lines: ['聞こえるか、作業員。ロウだ。', '固定砲は、隣に入られると撃てん。', '動くこともできない。そこが弱みだ。'] },
-      { place: 'mountain', who: 'gen', show: [['fortress', 0], ['longArtillery', 0]], lines: ['敵に教わるとは、世も末だな。', '……マザーロードを先頭に立てろ。', 'あれなら、砲を浴びても進める。'] },
+      { place: 'mountain', who: 'gen', show: [['fortress', 0], ['longArtillery', 0]], lines: ['敵に教わるとは、世も末だな。', '……ガイアを先頭に立てろ。', 'あれなら、砲を浴びても進める。'] },
     ],
     after: [
-      { place: 'mountain', who: 'gen', show: [['fortress', 0]], lines: ['門ってのはな、開けるために', 'あるんだ。', '……よくやった、マザーロード。'] },
+      { place: 'mountain', who: 'gen', show: [['fortress', 0]], lines: ['門ってのはな、開けるために', 'あるんだ。', '……よくやった、ガイア。'] },
       { place: 'camp', who: 'vega', lines: ['ロウめ、情報を売ったか。', '構わん。砲はもう組み上がる。', '夜明けの境界で、足を止めろ。'] },
     ],
     plan: ['固定砲の射程は2から6。隣に入れば撃てない', '防御の高い要塞戦車を前に立てる', '手前の2つの工場で、先に数をそろえる'],
@@ -902,7 +902,7 @@ export const STAGES: readonly Stage[] = [
     map: LAST_GUN,
     before: [
       { place: 'camp', who: 'vega', show: [['fortress', 1], ['cannon', 1], ['fighter', 1]], lines: ['よくここまで来た。だが終わりだ。', '船も空気も、すべてテラ社の金だ。', '月は、我々のものだ。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['fortress', 0], ['heavy', 0]], lines: ['掘ったのは、おれたちだ。', '直したのも、暮らしたのもな。', '……ドーザー、最後のひと仕事だ。'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0], ['fortress', 0], ['heavy', 0]], lines: ['掘ったのは、おれたちだ。', '直したのも、暮らしたのもな。', '……カブト、最後のひと仕事だ。'] },
       { place: 'plain', who: 'sena', show: [['interceptor', 0], ['fighter', 0], ['attacker', 0]], lines: ['空は引き受けた。', '終わったら、地球が見える所まで', '全員乗せて飛んであげる。'] },
       { place: 'plain', who: 'minato', lines: ['街のみんなが、無線を聞いています。', '最後の砲台を、止めましょう。', '班長、指揮をお願いします！'] },
     ],
@@ -911,7 +911,7 @@ export const STAGES: readonly Stage[] = [
       { place: 'camp', who: 'vega', lines: ['……なぜだ。数でも装備でも、', '我々が上だった。お前たちは、', 'ただの作業員ではないか。'] },
       { place: 'camp', who: 'law', lines: ['だから負けたのだ、ヴェガ。', '彼らは、自分の家を守っていた。', '……撤退命令は、私が出そう。'] },
       { place: 'plain', who: 'sena', show: [['airlifter', 0]], lines: ['約束だ、全員乗りな！', 'ほら、窓の外。', '地球って、あんなに小さいんだね。'] },
-      { place: 'factory', who: 'gen', show: [['tank', 0], ['tank', 0]], lines: ['ドーザーから砲を降ろしたよ。', 'もう撃つ相手はいないからな。', 'あしたからは、また掘る仕事だ。'] },
+      { place: 'factory', who: 'gen', show: [['tank', 0], ['tank', 0]], lines: ['カブトから砲を降ろしたよ。', 'もう撃つ相手はいないからな。', 'あしたからは、また掘る仕事だ。'] },
       { place: 'plain', show: [['infantry', 0], ['heavyInfantry', 0], ['infantry', 0]], lines: ['翌年、ルナリアは自分たちの', '議会を開いた。最初の議題は、', '操車場の名前だったという。'] },
       { place: 'plain', lines: ['月は、だれのものか。', 'その問いに、街の子どもは', 'こう答える。「ここに住む、みんなの」'] },
     ],

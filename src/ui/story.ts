@@ -4,7 +4,7 @@ import { ART_H, ART_W } from './art';
 import { backdrop } from './backdrop';
 import { css, frame, makeCanvas, panel, rect, SCREEN_H, SCREEN_W, text, type Ctx } from './gfx';
 import { Painter, paletteOf } from './painter';
-import { battleSprite } from './sprites';
+import { battleSprite, SIDE_COLORS } from './sprites';
 
 const BOX = { y: 150, h: 74 };
 const SKIP = { x: 208, w: 44, h: 14 };
@@ -131,7 +131,7 @@ export class Story {
     if (page.who) {
       const { name, role } = CAST[page.who];
       rect(ctx, '001', 7, BOX.y + 7, FACE + 2, FACE + 2);
-      frame(ctx, SIDE_OF[page.who] === 0 ? '640' : '245', 7, BOX.y + 7, FACE + 2, FACE + 2);
+      frame(ctx, SIDE_COLORS[SIDE_OF[page.who]].m, 7, BOX.y + 7, FACE + 2, FACE + 2);
       ctx.drawImage(this.portrait!, 8, BOX.y + 8);
       left = 66;
       text(ctx, `${name}（${role}）`, left, BOX.y + 6, '770');
