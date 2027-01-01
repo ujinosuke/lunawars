@@ -50,17 +50,17 @@ export const SONGS = {
     leadInst: bell, echo: 0.4, pad, arp: ['0.1.2.1.3.1.2.1.'], arpInst: glass,
     bass: ['0..0..0.0..0..1.'], drums: ['k.......c.......', 'k.....k.c.......'], hats: ['..h...h...h...h.'],
   },
-  /** 月面解放軍の番「月へ掘れ」 */
+  /** 月面解放軍の番「奪われた街へ」。短調の低い旋律で、静かな決意を出す。 */
   liberation: {
-    bpm: 122, loop: true,
-    chords: 'G D Em7 CM7 G D CM7 D Em7 CM7 G D Em7 CM7 Am7 D',
+    bpm: 118, loop: true,
+    chords: 'Em Em C D Em G Am B C D Em G Am C B B',
     lead: `
-      o5 d d r d e4 d4 | o5 d c+ r <a >d4 <a4 | o4 b b r >d e4 d4 | o5 c <b r g b2 |
-      o5 d d r d e4 d4 | o5 f+ e r d a4 f+4 | o5 g4. e c4 e4 | o5 d2. r4 |
-      o5 g4. g f+ e4 d | o5 e4. d c <g4. | o5 d4. d e d4 <b | o4 a2. r4 |
-      o5 g4. g a b4 g | o5 g4. e c e4 g | o5 a4 g e c4 e4 | o5 f+2 d2`,
-    leadInst: bright, echo: 0.3, pad, arp: ['0.2.3.2.0.2.3.2.'], arpInst: pluck,
-    bass: ['0..0..2.0..0.12.'], drums: ['k...c...k.k.c...', 'k...c...k.k.c...', 'k...c...k.k.c...', 'k...c...k.k.c.ss'], hats: ['h.o.h.o.h.o.h.o.'],
+      o4 e e r e g4 f+4 | o4 e d r <b >e4 <b4 | o4 g g r a g4 e4 | o4 f+ e r d f+2 |
+      o4 e e r e g4 b4 | o4 b a r g >d4 <b4 | o5 c4. <b a4 >c4 | o4 b2. r4 |
+      o5 e4. e d c4 <b | o5 d4. c <b a4. | o4 b4. b >c <b4 g | o4 b2. r4 |
+      o5 c4. c d e4 c | o5 e4. d c <g4 >c | o4 b4 a f+ d+4 f+4 | o4 f+2 b2`,
+    leadInst: { ...bright, volume: 23 }, echo: 0.35, pad: { ...pad, volume: 9 }, arp: ['0...2...1...2...', '0...2...1.2.3...'], arpInst: { ...glass, volume: 9 },
+    bass: ['0..0..0.0..0..1.'], drums: ['k...s...k.k.s...', 'k...s...k.k.s...', 'k...s...k.k.s...', 'k...s...k.k.s.tt'], hats: ['h.h.h.h.h.h.h.o.'],
   },
   /** テラ社軍の番「青い管制塔」 */
   terra: {
