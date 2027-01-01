@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import font from '../src/assets/font.json';
-import { MAP_RILLE } from '../src/data/maps';
+import { MAPS } from '../src/data/maps';
 import { TERRAIN } from '../src/data/terrain';
 import { SIDE_NAMES, UNITS } from '../src/data/units';
 import { ART } from '../src/ui/sprites';
@@ -14,7 +14,7 @@ describe('画面の素材', () => {
     }
   });
   it('名前の文字がすべてフォントにある', () => {
-    const all = [MAP_RILLE.name, ...SIDE_NAMES, ...Object.values(TERRAIN).map((t) => t.name),
+    const all = [...MAPS.map((m) => m.name), ...SIDE_NAMES, ...Object.values(TERRAIN).map((t) => t.name),
       ...Object.values(UNITS).flatMap((u) => [u.kind, ...u.names])].join('');
     for (const ch of all) expect(font.chars).toContain(ch);
   });

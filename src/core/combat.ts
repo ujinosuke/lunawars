@@ -1,5 +1,5 @@
 import { TERRAIN } from '../data/terrain';
-import type { Weapon } from '../data/units';
+import { EXP_PERCENT, type Weapon } from '../data/units';
 import { distance, neighbors, type Hex } from './hex';
 import { defOf, inMap, terrainAt, unitAt, type GameState, type Unit } from './state';
 
@@ -114,10 +114,10 @@ export function matchup(s: GameState, a: Unit, d: Unit): Matchup {
   };
 }
 
-/** 攻撃を受けたあとの残り機数。luck は倍率×10。 */
-export function remaining(count: number, attack: number, defense: number, attackers: number, luck: number): number {
+/** 攻撃を受けたあとの残り機数。luck は倍率×10、exp は攻撃した側の経験値。 */
+export function remaining(count: number, attack: number, defense: number, attackers: number, luck: number, exp = 0): number {
   const perUnit = Math.floor((attack * (100 - defense)) / 100);
-  const damage = Math.floor((perUnit * attackers * luck) / 10);
+  const damage = Math.floor((perUnit * attackers * luck * EXP_PERCENT[exp]) / 1000);
   const hp = count * 100 + (count > 1 ? 50 : 0);
   return Math.max(0, Math.min(count, Math.floor((hp - damage) / 100)));
 }
@@ -125,7 +125,13 @@ export function remaining(count: number, attack: number, defense: number, attack
 /** 両軍の残り機数 [攻撃側, 防御側]。攻撃と反撃は同時に解決する。 */
 export function resolve(m: Matchup, a: Unit, d: Unit, aLuck: number, dLuck: number): [number, number] {
   return [
-    remaining(a.count, m.defender.attack, m.attacker.defense, d.count, dLuck),
-    remaining(d.count, m.attacker.attack, m.defender.defense, a.count, aLuck),
+    remaining(a.count, m.defender.attack, m.attacker.defense, d.count, dLuck, d.exp),
+    remaining(d.count, m.attacker.attack, m.defender.defense, a.count, aLuck, a.exp),
   ];
+}
+
+/** 戦闘で得る経験値 [攻撃側, 防御側]。 */
+export function expGain(d: Unit, left: readonly [number, number]): [number, number] {
+  const unhurt = left[1] === d.count;
+  return [left[1] === 0 ? 2 : unhurt ? 0 : 1, unhurt ? 2 : 1];
 }
