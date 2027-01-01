@@ -1,7 +1,7 @@
 import { TERRAIN } from '../data/terrain';
 import type { MoveClass } from '../data/terrain';
-import { MAX_COUNT, type Side, type UnitTypeId } from '../data/units';
-import { attackTargets, inRange, isIndirect, LUCK, matchup, remaining, weaponAgainst } from './combat';
+import { MAX_COUNT, type Side, type UnitTypeId, type Weapon } from '../data/units';
+import { attackTargets, canMoveAndFire, inRange, isIndirect, LUCK, matchup, remaining, weaponAgainst } from './combat';
 import type { Action } from './game';
 import { distance, neighbors, sameHex, type Hex } from './hex';
 import { canMove, hexKey, reachable, unloadHexes, type Reach } from './movement';
@@ -62,7 +62,7 @@ class Planner {
   /** 工場の中にいる、今すぐ配置できるかもしれない部隊。 */
   private readonly garrison: Unit[];
   private readonly reaches = new Map<number, Map<string, Reach>>();
-  private readonly strikes = new Map<number, Set<string>>();
+  private readonly strikes = new Map<string, Set<string>>();
   private readonly fields = new Map<string, Float64Array>();
   private readonly goalCache = new Map<number, Goal[]>();
   /** 司令塔を守るために戻る部隊。 */
@@ -147,18 +147,15 @@ class Planner {
     return this.field([{ hex: to, offset: 0 }], d.moveClass, Math.max(1, d.move))[this.index(from)];
   }
 
-  /** 次の敵の番に、e が撃てるヘックス。 */
-  private strike(e: Unit): Set<string> {
-    let set = this.strikes.get(e.id);
+  /** 次の敵の番に、e が移動してから w で撃てるヘックス。 */
+  private strike(e: Unit, w: Weapon): Set<string> {
+    const key = `${e.id}:${w.range.join('-')}`;
+    let set = this.strikes.get(key);
     if (set) return set;
     set = new Set<string>();
-    this.strikes.set(e.id, set);
-    const d = defOf(e);
-    const direct = [d.ground, d.air].some((w) => w && !isIndirect(w));
-    if (direct) {
-      for (const h of [e.pos, ...[...this.reach(e).values()].map((r) => r.hex)]) {
-        for (const n of neighbors(h)) set.add(hexKey(n));
-      }
+    this.strikes.set(key, set);
+    for (const h of [e.pos, ...[...this.reach(e).values()].map((r) => r.hex)]) {
+      for (const n of hexesInRange(h, w)) set.add(hexKey(n));
     }
     return set;
   }
@@ -172,7 +169,7 @@ class Planner {
     for (const e of this.foes) {
       const weapon = weaponAgainst(e, u);
       if (!weapon) continue;
-      if (isIndirect(weapon) ? !inRange(e, { ...u, pos: h }) : !this.strike(e).has(hexKey(h))) continue;
+      if (canMoveAndFire(e, weapon) ? !this.strike(e, weapon).has(hexKey(h)) : !inRange(e, { ...u, pos: h })) continue;
       hits.push((weapon.power * open * e.count) / 10000);
     }
     // 全員がこの部隊だけを狙うとは限らない。強い順に割り引いて足す
@@ -282,24 +279,24 @@ class Planner {
       const extra = this.priority(d);
       const ring = neighbors(d.pos);
       for (const a of fighters) {
-        const indirect = isIndirect(weaponAgainst(a, d)!);
+        const weapon = weaponAgainst(a, d)!;
+        const indirect = isIndirect(weapon);
         const attack: Action = { type: 'attack', unit: a.id, target: d.id };
-        if (indirect) {
+        if (!canMoveAndFire(a, weapon)) {
           // 反撃されないので、損をしない。近接部隊より先に撃たせる
           if (attackTargets(this.s, a).some((t) => t.id === d.id)) offer(this.exchange(a, a.pos, d, extra) + 3, [attack]);
           continue;
         }
-        ring.forEach((h, i) => {
+        (indirect ? hexesInRange(d.pos, weapon) : ring).forEach((h, i) => {
           const stay = sameHex(h, a.pos);
           if (!stay && (!inMap(this.s, h) || !this.ready(a) || a.id === this.pinned || unitAt(this.s, h)
             || factoryAt(this.s, h) || !this.reach(a).has(hexKey(h)))) return;
           if (!canCapture(a) && sameHex(h, this.enemyCamp)) return;
-          const opposite = ring[(i + 3) % 6];
           // 反対側から続けて攻撃できる味方がいれば、包囲を狙える
-          const pincer = fighters.some((u) => u.id !== a.id && canJoin(u, opposite)) ? 0.8 : 0;
+          const pincer = !indirect && fighters.some((u) => u.id !== a.id && canJoin(u, ring[(i + 3) % 6])) ? 0.8 : 0;
           const retreats = defOf(a).moveAfterAttack && (this.reach(a).get(hexKey(h))?.cost ?? 0) + 2 <= defOf(a).move;
           const risk = this.danger(a, h) - Math.min(this.danger(a, a.pos), 4);
-          const score = this.exchange(a, h, d, extra) + pincer - risk * this.w.caution * (retreats ? 0.2 : 0.6)
+          const score = this.exchange(a, h, d, extra) + (indirect ? 3 : pincer) - risk * this.w.caution * (retreats ? 0.2 : 0.6)
             - (canCapture(a) ? 1 : 0);
           offer(score, stay ? [attack] : [{ type: 'move', unit: a.id, to: h }, attack]);
         });
@@ -397,7 +394,7 @@ class Planner {
     let score = -this.w.progress * this.turnsLeft(u, h);
     if (factoryAt(s, h)) return score; // 工場の中は安全
     score -= this.w.caution * this.danger(u, h);
-    const weapons = [def.ground, def.air].filter((w) => w && isIndirect(w));
+    const weapons = [def.ground, def.air].filter((w) => w && !canMoveAndFire(u, w));
     if (weapons.length > 0) {
       // 次の番に動かず撃てる場所がよい。敵の隣では撃てない
       const inSight = this.foes.filter((e) => { const w = weaponAgainst(u, e); return w && isIndirect(w) && inRange(u, e, h); }).length;
@@ -523,6 +520,20 @@ class Planner {
     }
     return null;
   }
+}
+
+/** center から w の射程に入るヘックス。マップ外も含む。 */
+function hexesInRange(center: Hex, w: Weapon): Hex[] {
+  const [min, max] = w.range;
+  if (max === 1) return neighbors(center);
+  const out: Hex[] = [];
+  for (let c = center.c - max; c <= center.c + max; c++) {
+    for (let r = center.r - max; r <= center.r + max; r++) {
+      const d = distance(center, { c, r });
+      if (d >= min && d <= max) out.push({ c, r });
+    }
+  }
+  return out;
 }
 
 const without = (s: GameState, id: number): GameState => ({ ...s, units: s.units.filter((u) => u.id !== id) });

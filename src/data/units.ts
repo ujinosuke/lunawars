@@ -27,6 +27,8 @@ export interface UnitDef {
   canCapture?: boolean;
   /** 攻撃したあと、残りの移動力で動ける。 */
   moveAfterAttack?: boolean;
+  /** 移動した番でも間接攻撃ができる。 */
+  shootAfterMove?: boolean;
   /** 1部隊を運べる。light は歩兵系と設置兵器だけ、any は地上部隊すべて。 */
   carries?: 'light' | 'any';
 }
@@ -46,7 +48,7 @@ export const UNITS: Record<UnitTypeId, UnitDef> = {
   assault:       { kind: '突撃戦車',     name: 'ブレーカー',     ground: melee(60),    air: null,        defense: 50, move: 5,  moveClass: 'vehicle' },
   fortress:      { kind: '要塞戦車',     name: 'マザーロード',   ground: melee(90),    air: melee(40),   defense: 80, move: 2,  moveClass: 'vehicle' },
   buggy:         { kind: 'バギー',       name: 'トロッコ',       ground: melee(70),    air: melee(10),   defense: 20, move: 8,  moveClass: 'vehicle', moveAfterAttack: true },
-  rocketBuggy:   { kind: '砲撃バギー',   name: 'ハネイシ',       ground: shell(40, 2), air: melee(10),   defense: 20, move: 6,  moveClass: 'vehicle', moveAfterAttack: true },
+  rocketBuggy:   { kind: '砲撃バギー',   name: 'ハネイシ',       ground: shell(40, 2), air: melee(10),   defense: 20, move: 6,  moveClass: 'vehicle', moveAfterAttack: true, shootAfterMove: true },
   artillery:     { kind: '自走砲',       name: 'ハッパ',         ground: shell(60, 4), air: null,        defense: 30, move: 4,  moveClass: 'vehicle' },
   longArtillery: { kind: '長射程砲',     name: 'オオヅツ',     ground: shell(45, 5), air: null,        defense: 30, move: 4,  moveClass: 'vehicle' },
   antiAir:       { kind: '対空戦車',     name: 'カザミドリ',   ground: melee(30),    air: melee(65),   defense: 30, move: 6,  moveClass: 'vehicle' },

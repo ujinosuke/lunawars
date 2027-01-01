@@ -265,6 +265,16 @@ describe('部隊の性能', () => {
     const s = setup([[0, 'rocketBuggy', 4, 4], [1, 'tank', 4, 3], [1, 'tank', 4, 2], [1, 'tank', 4, 1], [1, 'fighter', 4, 5]]);
     expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([2, 4]);
   });
+  it('砲撃バギーは移動してから2マス先を撃ち、残りの移動力でまた動ける', () => {
+    let s = act(setup([[0, 'rocketBuggy', 0, 4], [1, 'tank', 5, 4], [0, 'artillery', 8, 4]]), move(0, 3, 4));
+    expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([1]);
+    s = apply(s, { type: 'attack', unit: 0, target: 1 }).state;
+    expect(getUnit(s, 0)).toMatchObject({ count: 8, attacked: true, spent: 3 }); // 反撃は受けない
+    expect(Math.max(...[...reach(s, 0).values()].map((x) => x.cost))).toBe(3);
+    s = act(s, move(0, 0, 4));
+    expect(() => apply(s, move(0, 1, 4))).toThrow();
+    expect(() => apply(s, { type: 'attack', unit: 0, target: 1 })).toThrow();
+  });
   it('対空ミサイル車は航空機だけを射程2〜5で撃つ', () => {
     const s = setup([[0, 'samCar', 4, 7], [1, 'fighter', 4, 6], [1, 'fighter', 4, 2], [1, 'tank', 4, 4], [1, 'fighter', 4, 1]]);
     expect(attackTargets(s, getUnit(s, 0)).map((u) => u.id)).toEqual([2]);
