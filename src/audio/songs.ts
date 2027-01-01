@@ -32,7 +32,6 @@ const bright: Instrument = { wave: 'brass', volume: 21, decay: 0.05, sustain: 0.
 const neon: Instrument = { wave: 'square', volume: 15, decay: 0.045, sustain: 0.5, attack: 2, release: 8, vibrato: 0.008, pan: -0.15 };
 const siren: Instrument = { wave: 'pulse', volume: 19, decay: 0.07, sustain: 0.45, attack: 1, release: 6, vibrato: 0.01, pan: -0.1 };
 const pad: Instrument = { wave: 'choir', volume: 7, decay: 0.004, sustain: 0.7, attack: 14, gate: 1, release: 14 };
-const pluck: Instrument = { wave: 'square', volume: 8, decay: 0.2, sustain: 0.1, gate: 0.8, pan: 0.45 };
 const glass: Instrument = { wave: 'bell', volume: 11, decay: 0.12, sustain: 0.1, gate: 1, release: 10, pan: 0.45 };
 const buzz: Instrument = { wave: 'saw', volume: 9, decay: 0.25, sustain: 0.1, gate: 0.7, pan: 0.4 };
 const BASS: Instrument = { wave: 'bass', volume: 25, decay: 0.07, sustain: 0.45, gate: 0.85 };
