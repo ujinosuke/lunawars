@@ -9,6 +9,9 @@ import { TERRAIN } from '../data/terrain';
 import { MAX_COUNT, SIDE_NAMES, UNITS, type Side, type UnitTypeId, type Weapon } from '../data/units';
 import type { Sfx } from '../audio/sfx';
 import { Sound } from '../audio/sound';
+import { decodeBattle, type Battle } from '../save/battle';
+import { openCloud } from '../save/cloud';
+import { browserStorage, Slot } from '../save/slot';
 import { ART_W } from './art';
 import { BattleScene, type Cue } from './battle';
 import { css, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
@@ -76,6 +79,14 @@ export class App {
   private ai: Side | null = null;
   /** AIが続けて行う操作の残り。 */
   private aiQueue: Action[] = [];
+  /** 遊んでいるマップの id。 */
+  private map = MAPS[0].id;
+  /** 戦いの途中。面の進み具合など別の保存は、別の名前の Slot にする。 */
+  readonly saved = new Slot<Battle>('battle', decodeBattle, browserStorage());
+  /** 遊んでいる間に、別の端末で進めた続きが届いた。選ぶまで上書きしない。 */
+  private newer = false;
+  /** 開いている「遊び方を選ぶ」。続きの有無が変わったら開き直す。 */
+  private modeMenu: Menu | null = null;
 
   constructor() {
     this.state = createGame(MAPS[0], Date.now() | 0);
@@ -83,6 +94,11 @@ export class App {
     this.cursor = this.state.camps[0];
     this.focus(this.cursor);
     this.sound.bgm('title');
+    this.saved.onChange = (received) => {
+      if (this.scene === 'game') this.newer ||= received && this.saved.value !== null;
+      else if (this.menu && this.menu === this.modeMenu) this.openModeMenu(this.menu.index);
+    };
+    void this.saved.connect(openCloud());
   }
 
   // ---- 入力 ----
@@ -183,7 +199,7 @@ export class App {
     if (this.selection || this.inspect) {
       this.clearSelection();
     } else if (this.undo) {
-      this.state = this.undo;
+      this.setState(this.undo);
       this.undo = null;
     } else {
       this.openSystemMenu();
@@ -309,8 +325,14 @@ export class App {
 
   private dispatch(action: Action): GameEvent[] {
     const out = apply(this.state, action);
-    this.state = out.state;
+    this.setState(out.state);
     return out.events;
+  }
+
+  /** 状態を変えるたびに保存し、いつ閉じても続きから遊べるようにする。 */
+  private setState(state: GameState): void {
+    this.state = state;
+    if (!this.newer) this.saved.save({ map: this.map, ai: this.ai, state });
   }
 
   private moveUnit(u: Unit, reach: Reach): void {
@@ -382,7 +404,7 @@ export class App {
     const close = () => { this.menu = null; };
     const revert = () => {
       close();
-      this.state = before;
+      this.setState(before);
       this.undo = null;
       // 降ろす前に戻したときは、積荷に戻っていて地図にいない
       if (!before.units.some((x) => x.cargo?.id === id)) this.select(getUnit(before, id));
@@ -498,31 +520,87 @@ export class App {
 
   // ---- フェイズとメニュー ----
 
-  private openModeMenu(): void {
+  private openModeMenu(index?: number): void {
+    const { value } = this.saved;
     const start = (ai: Side | null) => () => { this.ai = ai; this.openMapMenu(); };
-    this.menu = new Menu(['遊び方を選ぶ'], [
+    this.menu = this.modeMenu = new Menu(['遊び方を選ぶ'], [
+      { label: '続きから', detail: value ? this.describe(value) : this.saved.checking ? '確認中' : 'なし', run: () => this.resume() },
       { label: '1人で遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
       { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
       { label: '音の設定', run: () => this.openSound(() => this.openModeMenu()) },
     ], () => { this.menu = null; }, { x: 40, y: 104 });
+    this.menu.index = index ?? (value ? 0 : 1);
+  }
+
+  private describe({ map, state }: Battle): string {
+    const name = MAPS.find((m) => m.id === map)?.name ?? '';
+    return `${name} ${state.result ? '決着' : `第${state.turn}ターン`}`;
+  }
+
+  private resume(): void {
+    const battle = this.saved.value;
+    if (!battle) return;
+    this.ai = battle.ai;
+    this.map = battle.map;
+    this.state = battle.state;
+    this.enterGame();
+    if (this.state.result) this.showResult();
+    else this.beginPhase();
+  }
+
+  /** 別の端末で進めた続きが届いたとき、どちらで遊ぶかを尋ねる。 */
+  private openNewer(): void {
+    const value = this.saved.value!;
+    this.clearSelection();
+    const keep = () => { this.menu = null; this.newer = false; this.setState(this.state); };
+    this.menu = new Menu(['別の端末で進めた続きがあります', this.describe(value)], [
+      { label: 'その続きから遊ぶ', run: () => this.resume() },
+      { label: 'この画面のまま遊ぶ', detail: '上の続きは消える', run: keep },
+    ], null);
+  }
+
+  private toTitle(): void {
+    this.menu = null;
+    this.undo = null;
+    this.newer = false;
+    this.clearSelection();
+    this.scene = 'title';
+    this.sound.bgm('title');
   }
 
   private openMapMenu(): void {
     const close = () => this.openModeMenu();
     this.menu = new Menu(['戦場を選ぶ'], MAPS.map((map) => ({
-      label: map.name, detail: map.stock ? '全部隊・工場あり' : '小さな戦場・工場なし', run: () => this.startGame(map),
+      label: map.name, detail: map.stock ? '全部隊・工場あり' : '小さな戦場・工場なし', run: () => this.confirmStart(map),
     })), close, { x: 40, y: 104 });
   }
 
+  private confirmStart(map: MapDef): void {
+    const { value } = this.saved;
+    if (!value || value.state.result) return this.startGame(map);
+    const back = () => this.openMapMenu();
+    this.menu = new Menu(['新しく始めますか？', '途中の戦いは消えます', this.describe(value)], [
+      { label: 'やめる', run: back },
+      { label: '新しく始める', run: () => this.startGame(map) },
+    ], back);
+  }
+
   private startGame(map: MapDef): void {
-    this.state = createGame(map, Date.now() | 0);
+    this.map = map.id;
+    this.setState(createGame(map, Date.now() | 0));
+    this.enterGame();
+    this.beginPhase();
+  }
+
+  /** this.state の戦いの画面に切り替える。 */
+  private enterGame(): void {
     this.terrain = renderTerrain(this.state);
+    this.newer = false;
     this.scene = 'game';
     this.menu = null;
     this.undo = null;
     this.aiQueue = [];
     this.clearSelection();
-    this.beginPhase();
   }
 
   private beginPhase(): void {
@@ -564,10 +642,20 @@ export class App {
       { label: '次の部隊へ', run: () => { close(); this.nextUnit(); } },
       { label: '遊び方', run: () => this.openHelp() },
       { label: '音の設定', run: () => this.openSound(() => this.openSystemMenu()) },
+      { label: '中断', detail: 'タイトルへ', run: () => this.suspend() },
       { label: '降伏', run: () => this.confirmSurrender() },
       { label: '閉じる', run: close },
     ];
     this.menu = new Menu([], items, close, { x: SCREEN_W, y: VIEW.y + 2 });
+  }
+
+  private suspend(): void {
+    if (this.saved.durable) return this.toTitle();
+    const close = () => { this.menu = null; };
+    this.menu = new Menu(['中断しますか？', 'このブラウザでは保存できないため、', 'ページを閉じると続きは消えます'], [
+      { label: 'いいえ', run: close },
+      { label: '中断する', run: () => this.toTitle() },
+    ], close);
   }
 
   private openSound(back: () => void, index = 0): void {
@@ -619,7 +707,8 @@ export class App {
         'メニュー: 右上のボタン / 右クリック',
         '地図の移動: 指2本でスワイプ / ホイール',
         '矢印: カーソル  N: 次の部隊  E: 終了',
-        '敵の番: クリックか決定で早送り'],
+        '敵の番: クリックか決定で早送り',
+        '保存: 自動。「続きから」で再開できる'],
     ];
     this.menu = new Menu(pages[page], [
       ...(page + 1 < pages.length ? [{ label: '次へ', run: () => this.openHelp(page + 1) }] : []),
@@ -634,7 +723,11 @@ export class App {
     const lost = this.ai !== null && winner === this.ai;
     this.sound.bgm(lost || winner === null ? 'lose' : 'win');
     const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '部隊が全滅した' : '敵部隊を全滅させた', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
-    const back = () => { this.menu = null; this.scene = 'title'; this.sound.bgm('title'); };
+    // 結果を見る前に閉じても、次に開いたときに見られるよう、ここで初めて消す
+    const back = () => {
+      if (!this.newer) this.saved.save(null);
+      this.toTitle();
+    };
     this.menu = new Menu(
       [winner === null ? '引き分け' : lost ? '敗北' : this.ai === null ? `${SIDE_NAMES[winner]}の勝利！` : '勝利！', winner === null && reason === 'annihilation' ? '両軍とも全滅した' : why, `第${this.state.turn}ターン`],
       [{ label: 'タイトルへ', run: back }], back);
@@ -735,7 +828,8 @@ export class App {
       this.menu?.draw(ctx);
       return;
     }
-    if (this.aiTurn && !this.anim) this.aiStep();
+    if (this.newer && !this.anim && !this.menu) this.openNewer();
+    if (this.aiTurn && !this.anim && !this.menu) this.aiStep();
     this.anim?.follow?.(now - this.anim.start);
     this.edgeScroll();
     this.drawMap(ctx);
