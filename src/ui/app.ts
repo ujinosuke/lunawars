@@ -1134,22 +1134,7 @@ export class App {
 
   private logo: HTMLCanvasElement | null = null;
 
-  private drawBoot(ctx: Ctx): void {
-    this.drawStars(ctx);
-    if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 100, '777', 'center');
-    if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 128, '446', 'center');
-  }
-
-  private drawStars(ctx: Ctx): void {
-    rect(ctx, '000', 0, 0, SCREEN_W, SCREEN_H);
-    ctx.fillStyle = css('446');
-    for (let i = 0; i < 90; i++) {
-      if (Math.floor(this.now / 300 + i) % 17 !== 0) ctx.fillRect(Math.floor(noise(i, 0, 51) * 256), Math.floor(noise(i, 1, 51) * 150), 1, 1);
-    }
-  }
-
-  private drawTitle(ctx: Ctx): void {
-    this.drawStars(ctx);
+  private drawLogo(ctx: Ctx): void {
     if (!this.logo) {
       const g = makeCanvas(textWidth('LUNAWARS'), 12);
       text(g, 'LUNAWARS', 0, 0, '777');
@@ -1162,7 +1147,27 @@ export class App {
       rect(l, '520', 0, 36, SCREEN_W, 14);
     }
     ctx.drawImage(this.logo, 0, 34);
-    text(ctx, '月は、だれのものか。', 128, 84, '566', 'center');
+  }
+
+  /** ロゴはタイトルと同じ位置に置き、始めた瞬間に動かないようにする。 */
+  private drawBoot(ctx: Ctx): void {
+    this.drawStars(ctx);
+    this.drawLogo(ctx);
+    if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 112, '770', 'center');
+    if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 136, '446', 'center');
+  }
+
+  private drawStars(ctx: Ctx): void {
+    rect(ctx, '000', 0, 0, SCREEN_W, SCREEN_H);
+    ctx.fillStyle = css('446');
+    for (let i = 0; i < 90; i++) {
+      if (Math.floor(this.now / 300 + i) % 17 !== 0) ctx.fillRect(Math.floor(noise(i, 0, 51) * 256), Math.floor(noise(i, 1, 51) * 150), 1, 1);
+    }
+  }
+
+  private drawTitle(ctx: Ctx): void {
+    this.drawStars(ctx);
+    this.drawLogo(ctx);
     // 月の地平線
     for (let y = 0; y < 74; y++) {
       const half = Math.round(Math.sqrt(Math.max(0, 330 * 330 - (330 - y) * (330 - y))));
@@ -1179,7 +1184,6 @@ export class App {
       ctx.drawImage(battleSprite(type, 1, air ? f : 0).image, SCREEN_W - ART_W - x, y + dy);
     });
     if (this.menu) return;
-    text(ctx, '1人用・2人対戦', 128, 112, '777', 'center');
-    if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 130, '770', 'center');
+    if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 112, '770', 'center');
   }
 }
