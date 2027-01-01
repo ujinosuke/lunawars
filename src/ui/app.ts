@@ -1,11 +1,12 @@
 import { attackTargets, matchup, resolve } from '../core/combat';
+import { nextActions } from '../core/ai';
 import { apply, type Action, type GameEvent } from '../core/game';
 import { sameHex, type Hex } from '../core/hex';
 import { canMove, hexKey, reachable, unloadHexes, type Reach } from '../core/movement';
 import { createGame, defOf, factoryAt, forces, getUnit, inMap, terrainAt, TURN_LIMIT, unitAt, type Factory, type GameState, type Unit } from '../core/state';
 import { MAPS, type MapDef } from '../data/maps';
 import { TERRAIN } from '../data/terrain';
-import { MAX_COUNT, SIDE_NAMES, type UnitTypeId, type Weapon } from '../data/units';
+import { MAX_COUNT, SIDE_NAMES, type Side, type UnitTypeId, type Weapon } from '../data/units';
 import { BATTLE_MS, BattleScene } from './battle';
 import { css, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { Menu, type MenuItem } from './menu';
@@ -15,6 +16,9 @@ import { factoryImage, HEX_H, HEX_W, hexFromWorld, hexOverlay, hexX, hexY, rende
 const VIEW = { y: 13, h: 174 };
 const EDGE = 10;
 const STEP_MS = 70;
+/** 敵AIが動く前に、どの部隊かを見せる時間。 */
+const AI_PAUSE_MS = 250;
+const BANNER_MS = 1100;
 
 export type Button = 'confirm' | 'cancel' | 'up' | 'down' | 'left' | 'right' | 'next' | 'end';
 
@@ -31,6 +35,8 @@ interface Anim {
   ms: number;
   fullScreen: boolean;
   draw: (ctx: Ctx, t: number) => void;
+  /** 地図を描く前に、カメラを動かす。 */
+  follow?: (t: number) => void;
   done: () => void;
 }
 
@@ -57,6 +63,10 @@ export class App {
   private undo: GameState | null = null;
   private pointer: { x: number; y: number } | null = null;
   private now = 0;
+  /** AIが動かす軍。2人対戦なら null。 */
+  private ai: Side | null = null;
+  /** AIが続けて行う操作の残り。 */
+  private aiQueue: Action[] = [];
 
   constructor() {
     this.state = createGame(MAPS[0], Date.now() | 0);
@@ -89,7 +99,8 @@ export class App {
       if (this.menu.itemAt(x, y) >= 0) this.menu.items[this.menu.index].run();
       return;
     }
-    if (this.scene === 'title') return this.openMapMenu();
+    if (this.aiTurn) return;
+    if (this.scene === 'title') return this.openModeMenu();
     if (this.hexAtScreen(x, y)) this.confirm();
   }
 
@@ -107,9 +118,10 @@ export class App {
       return;
     }
     if (this.scene === 'title') {
-      if (b === 'confirm') this.openMapMenu();
+      if (b === 'confirm') this.openModeMenu();
       return;
     }
+    if (this.aiTurn) return;
     const { c, r } = this.cursor;
     switch (b) {
       case 'confirm': return this.confirm();
@@ -126,7 +138,7 @@ export class App {
   cancel(): void {
     if (this.anim) return;
     if (this.menu) return this.menu.onCancel?.();
-    if (this.scene === 'title') return;
+    if (this.scene === 'title' || this.aiTurn) return;
     if (this.selection || this.inspect) {
       this.clearSelection();
     } else if (this.undo) {
@@ -258,17 +270,7 @@ export class App {
   private moveUnit(u: Unit, reach: Reach): void {
     const before = this.state;
     this.clearSelection();
-    this.hidden = u.id;
-    const path = reach.path;
-    this.play((path.length - 1) * STEP_MS, false, (ctx, t) => {
-      const f = Math.min(path.length - 1.001, t / STEP_MS);
-      const i = Math.floor(f);
-      const k = f - i;
-      const x = hexX(path[i]) * (1 - k) + hexX(path[i + 1]) * k;
-      const y = hexY(path[i]) * (1 - k) + hexY(path[i + 1]) * k;
-      this.drawUnitAt(ctx, u, Math.round(x - this.camera.x), Math.round(y - this.camera.y));
-    }, () => {
-      this.hidden = -1;
+    this.animateMove(u, reach.path, () => {
       const events = this.dispatch({ type: 'move', unit: u.id, to: reach.hex });
       this.focus(reach.hex);
       if (events.some((e) => e.type === 'over')) return this.showResult();
@@ -277,6 +279,24 @@ export class App {
       if (captured) return this.openCaptured(reach.hex, captured.gained);
       this.openMoveMenu(reach.hex, u.id, before);
     });
+  }
+
+  /** follow なら、動く部隊をカメラで追う。 */
+  private animateMove(u: Unit, path: readonly Hex[], done: () => void, pause = 0, follow = false): void {
+    this.hidden = u.id;
+    const at = (t: number): { x: number; y: number } => {
+      const f = Math.max(0, Math.min(path.length - 1.001, (t - pause) / STEP_MS));
+      const i = Math.floor(f);
+      const k = f - i;
+      return { x: hexX(path[i]) * (1 - k) + hexX(path[i + 1]) * k, y: hexY(path[i]) * (1 - k) + hexY(path[i + 1]) * k };
+    };
+    this.play((path.length - 1) * STEP_MS + pause, false, (ctx, t) => {
+      const { x, y } = at(t);
+      this.drawUnitAt(ctx, u, Math.round(x - this.camera.x), Math.round(y - this.camera.y));
+    }, () => {
+      this.hidden = -1;
+      done();
+    }, follow ? (t) => { const { x, y } = at(t); this.focusPoint(x, y); } : undefined);
   }
 
   private unload(transport: Unit, reach: Reach): void {
@@ -345,13 +365,7 @@ export class App {
   }
 
   private attack(a: Unit, d: Unit): void {
-    const before = this.state;
-    this.undo = null;
-    const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
-    const battle = events.find((e) => e.type === 'battle')!;
-    const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left);
-    this.play(BATTLE_MS, true, (ctx, t) => scene.draw(ctx, t), () => {
-      if (this.state.result) return this.showResult();
+    this.playBattle(a, d, () => {
       const again = this.state.units.find((u) => u.id === a.id);
       if (again && this.isActive(again)) {
         this.moveCursor(again.pos);
@@ -360,10 +374,83 @@ export class App {
     });
   }
 
+  private playBattle(a: Unit, d: Unit, done: () => void): void {
+    const before = this.state;
+    this.undo = null;
+    const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
+    const battle = events.find((e) => e.type === 'battle')!;
+    const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left);
+    this.play(BATTLE_MS, true, (ctx, t) => scene.draw(ctx, t), () => {
+      if (this.state.result) this.showResult();
+      else done();
+    });
+  }
+
+  // ---- 敵AIの番 ----
+
+  private get aiTurn(): boolean {
+    return this.scene === 'game' && this.ai === this.state.side && !this.state.result;
+  }
+
+  /** AIの操作を1つ進める。アニメーションが終わるたびに呼ばれる。 */
+  private aiStep(): void {
+    if (this.aiQueue.length === 0) this.aiQueue = nextActions(this.state);
+    const action = this.aiQueue.shift()!;
+    const wait = (ms: number, done: () => void = () => {}) => this.play(ms, false, () => {}, done);
+    switch (action.type) {
+      case 'move': {
+        const u = getUnit(this.state, action.unit);
+        const { path } = reachable(this.state, u).get(hexKey(action.to))!;
+        this.moveCursor(u.pos);
+        return this.animateMove(u, path, () => {
+          const events = this.dispatch(action);
+          this.moveCursor(action.to);
+          if (events.some((e) => e.type === 'over')) return this.showResult();
+          if (events.some((e) => e.type === 'factoryCaptured')) this.banner('敵が工場を占領した！');
+        }, AI_PAUSE_MS, true);
+      }
+      case 'unload':
+        this.dispatch(action);
+        this.moveCursor(action.to);
+        return wait(AI_PAUSE_MS * 2);
+      case 'attack': {
+        const a = getUnit(this.state, action.unit);
+        const d = getUnit(this.state, action.target);
+        this.moveCursor(a.pos);
+        this.moveCursor(d.pos);
+        this.inspect = { unit: a, reach: new Map(), targets: [d] };
+        return wait(AI_PAUSE_MS * 2, () => {
+          this.clearSelection();
+          this.playBattle(a, d, () => {});
+        });
+      }
+      case 'endPhase':
+        return this.endPhase();
+      default:
+        this.dispatch(action);
+    }
+  }
+
+  private banner(message: string): void {
+    const w = textWidth(message) + 24;
+    this.play(BANNER_MS, false, (ctx) => {
+      panel(ctx, Math.round((SCREEN_W - w) / 2), 88, w, 24);
+      text(ctx, message, SCREEN_W / 2, 94, '770', 'center');
+    }, () => {});
+  }
+
   // ---- フェイズとメニュー ----
 
+  private openModeMenu(): void {
+    const start = (ai: Side | null) => () => { this.ai = ai; this.openMapMenu(); };
+    this.menu = new Menu(['遊び方を選ぶ'], [
+      { label: '1人で遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
+      { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
+    ], () => { this.menu = null; }, { x: 40, y: 104 });
+  }
+
   private openMapMenu(): void {
-    const close = () => { this.menu = null; };
+    const close = () => this.openModeMenu();
     this.menu = new Menu(['戦場を選ぶ'], MAPS.map((map) => ({
       label: map.name, detail: map.stock ? '全部隊・工場あり' : '小さな戦場・工場なし', run: () => this.startGame(map),
     })), close, { x: 40, y: 104 });
@@ -375,6 +462,7 @@ export class App {
     this.scene = 'game';
     this.menu = null;
     this.undo = null;
+    this.aiQueue = [];
     this.clearSelection();
     this.beginPhase();
   }
@@ -384,6 +472,7 @@ export class App {
     const first = this.state.units.find((u) => u.side === side);
     this.cursor = first ? first.pos : this.state.camps[side];
     this.focus(this.cursor);
+    if (this.aiTurn) return this.banner(`第${turn}ターン  ${SIDE_NAMES[side]}の番`);
     const close = () => { this.menu = null; };
     this.menu = new Menu([`第${turn}ターン`, `${SIDE_NAMES[side]}の番です`], [{ label: '開始', run: close }], close);
   }
@@ -456,7 +545,8 @@ export class App {
         '工場を選ぶ → 部隊と配置する場所を選ぶ',
         '決定: 左クリック / Z・Enter',
         '取消: 右クリック / X・Esc',
-        '矢印: カーソル  N: 次の部隊  E: 終了'],
+        '矢印: カーソル  N: 次の部隊  E: 終了',
+        '敵の番: クリックか決定で早送り'],
     ];
     this.menu = new Menu(pages[page], [
       ...(page + 1 < pages.length ? [{ label: '次へ', run: () => this.openHelp(page + 1) }] : []),
@@ -468,17 +558,18 @@ export class App {
     const { winner, reason } = this.state.result!;
     this.undo = null;
     this.clearSelection();
-    const why = { capture: '司令塔を占領した', annihilation: '敵部隊を全滅させた', surrender: '相手が降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
+    const lost = this.ai !== null && winner === this.ai;
+    const why = { capture: lost ? '司令塔を占領された' : '司令塔を占領した', annihilation: lost ? '部隊が全滅した' : '敵部隊を全滅させた', surrender: this.ai === null ? '相手が降伏した' : '降伏した', timeout: `${TURN_LIMIT}ターンが過ぎた` }[reason];
     const back = () => { this.menu = null; this.scene = 'title'; };
     this.menu = new Menu(
-      [winner === null ? '引き分け' : `${SIDE_NAMES[winner]}の勝利！`, winner === null && reason === 'annihilation' ? '両軍とも全滅した' : why, `第${this.state.turn}ターン`],
+      [winner === null ? '引き分け' : lost ? '敗北' : this.ai === null ? `${SIDE_NAMES[winner]}の勝利！` : '勝利！', winner === null && reason === 'annihilation' ? '両軍とも全滅した' : why, `第${this.state.turn}ターン`],
       [{ label: 'タイトルへ', run: back }], back);
   }
 
   // ---- 描画 ----
 
-  private play(ms: number, fullScreen: boolean, draw: Anim['draw'], done: () => void): void {
-    this.anim = { start: this.now, ms, fullScreen, draw, done };
+  private play(ms: number, fullScreen: boolean, draw: Anim['draw'], done: () => void, follow?: Anim['follow']): void {
+    this.anim = { start: this.now, ms, fullScreen, draw, done, follow };
   }
 
   private finishAnim(): void {
@@ -513,9 +604,11 @@ export class App {
 
   /** h が画面の端に寄りすぎないように地図を動かす。 */
   private focus(h: Hex): void {
+    this.focusPoint(hexX(h), hexY(h));
+  }
+
+  private focusPoint(x: number, y: number): void {
     const margin = 24;
-    const x = hexX(h);
-    const y = hexY(h);
     this.scrollTo(
       Math.max(x + HEX_W + margin - SCREEN_W, Math.min(x - margin, this.camera.x)),
       Math.max(y + HEX_H + margin - VIEW.h, Math.min(y - margin, this.camera.y)),
@@ -546,6 +639,8 @@ export class App {
       this.menu?.draw(ctx);
       return;
     }
+    if (this.aiTurn && !this.anim) this.aiStep();
+    this.anim?.follow?.(now - this.anim.start);
     this.edgeScroll();
     this.drawMap(ctx);
     if (!this.anim?.fullScreen) this.anim?.draw(ctx, now - this.anim.start);
@@ -626,6 +721,7 @@ export class App {
   }
 
   private hint(u: Unit | undefined): string {
+    if (this.aiTurn) return '敵の番です  クリック/Z: 早送り';
     if (this.menu || this.anim) return '';
     const sel = this.selection;
     if (sel) {
@@ -674,7 +770,7 @@ export class App {
       ctx.drawImage(sprite(type, 0), 14 + (i % 3) * 24 + Math.floor(i / 3) * 10, 166 + Math.floor(i / 3) * 24);
       ctx.drawImage(sprite(type, 1), 226 - (i % 3) * 24 - Math.floor(i / 3) * 10, 166 + Math.floor(i / 3) * 24);
     });
-    text(ctx, '1台で2人対戦', 128, 112, '777', 'center');
+    text(ctx, '1人用・2人対戦', 128, 112, '777', 'center');
     if (Math.floor(this.now / 500) % 2 === 0) text(ctx, 'クリックか Enter で開始', 128, 130, '770', 'center');
   }
 }
