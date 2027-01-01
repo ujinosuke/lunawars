@@ -16,7 +16,8 @@ import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress, ty
 import { browserStorage, Slot } from '../save/slot';
 import { ART_W } from './art';
 import { BattleScene, explosion, type Cue } from './battle';
-import { css, expText, frame, makeCanvas, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { css, expText, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
+import { logoImage } from './logo';
 import { Menu, type MenuItem } from './menu';
 import { battleSprite, SIDE_COLORS, smallDigit, sprite } from './sprites';
 import { Story } from './story';
@@ -27,6 +28,8 @@ const EDGE = 10;
 /** 上の帯に置くボタン。指で押しやすいよう、見た目より上下に広く受け付ける。 */
 const BUTTONS = { back: { x: 162, w: 36 }, menu: { x: 202, w: 52 } } as const;
 const BUTTON_HIT = { top: -24, bottom: 17 };
+/** タイトルのロゴの上端。 */
+const LOGO_Y = 32;
 const STEP_MS = 70;
 /** 敵AIが動く前に、どの部隊かを見せる時間。 */
 const AI_PAUSE_MS = 250;
@@ -1132,27 +1135,10 @@ export class App {
     return u ? '決定で敵の移動範囲を見る' : '2本指/ホイール: 地図を動かす  N: 次の部隊';
   }
 
-  private logo: HTMLCanvasElement | null = null;
-
-  private drawLogo(ctx: Ctx): void {
-    if (!this.logo) {
-      const g = makeCanvas(textWidth('LUNAWARS'), 12);
-      text(g, 'LUNAWARS', 0, 0, '777');
-      this.logo = makeCanvas(SCREEN_W, 50).canvas;
-      const l = this.logo.getContext('2d')!;
-      l.imageSmoothingEnabled = false;
-      l.drawImage(g.canvas, Math.floor((SCREEN_W - g.canvas.width * 4) / 2), 0, g.canvas.width * 4, 48);
-      l.globalCompositeOperation = 'source-atop';
-      ['777', '776', '764', '753', '742', '631', '520'].forEach((c, i) => rect(l, c, 0, i === 0 ? 0 : 8 + i * 4, SCREEN_W, i === 0 ? 12 : 4));
-      rect(l, '520', 0, 36, SCREEN_W, 14);
-    }
-    ctx.drawImage(this.logo, 0, 34);
-  }
-
   /** ロゴはタイトルと同じ位置に置き、始めた瞬間に動かないようにする。 */
   private drawBoot(ctx: Ctx): void {
     this.drawStars(ctx);
-    this.drawLogo(ctx);
+    ctx.drawImage(logoImage(), 0, LOGO_Y);
     if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 112, '770', 'center');
     if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 136, '446', 'center');
   }
@@ -1167,7 +1153,7 @@ export class App {
 
   private drawTitle(ctx: Ctx): void {
     this.drawStars(ctx);
-    this.drawLogo(ctx);
+    ctx.drawImage(logoImage(), 0, LOGO_Y);
     // 月の地平線
     for (let y = 0; y < 74; y++) {
       const half = Math.round(Math.sqrt(Math.max(0, 330 * 330 - (330 - y) * (330 - y))));
