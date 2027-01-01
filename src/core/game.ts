@@ -76,8 +76,8 @@ function step(s: GameState, action: Action): Outcome {
     case 'unload': {
       const t = getUnit(s, action.unit);
       if (!t.cargo || !unloadHexes(s, t).some((h) => sameHex(h, action.to))) throw new Error('そこへは降ろせない');
-      // 降車で移動を使い切る。隣の敵への直接攻撃はできる
-      const unit: Unit = { ...t.cargo, pos: action.to, spent: defOf(t.cargo).move, moved: true };
+      // 降ろした部隊は、このフェイズでは移動も攻撃もできない
+      const unit: Unit = { ...t.cargo, pos: action.to, moved: true, finished: true };
       const transport: Unit = { ...t, cargo: null };
       return arrive(replace(s, transport), unit, [{ type: 'unloaded', unit, transport }]);
     }

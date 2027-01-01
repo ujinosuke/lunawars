@@ -340,6 +340,16 @@ describe('輸送', () => {
     expect(getUnit(s, 1)).toMatchObject({ pos: { c: 1, r: 7 }, moved: true });
     expect(() => apply(s, move(1, 1, 8))).toThrow();
   });
+  it('降ろした部隊は、その番は攻撃もできず、次の番から動ける', () => {
+    const base = setup([[0, 'airlifter', 4, 4], [1, 'tank', 4, 2], [0, 'tank', 0, 1]]);
+    for (const type of ['tank', 'buggy'] as const) {
+      const s = act(edit(base, 0, { cargo: { ...getUnit(base, 2), id: 9, type } }), unload(0, 4, 3));
+      expect(attackTargets(s, getUnit(s, 9))).toHaveLength(0);
+      expect(() => apply(s, move(9, 3, 3))).toThrow();
+      const next = act(s, END, END);
+      expect(attackTargets(next, getUnit(next, 9))).toHaveLength(1);
+    }
+  });
   it('降ろせるのは空いた道路・橋・平地と自軍工場だけ。工場なら格納される', () => {
     const base = setup([[0, 'airlifter', 4, 4], [0, 'tank', 5, 3]], { '4,3': 'h', '4,5': 'F', '3,3': 'a', '3,4': '.', '5,4': 'w' });
     const s = act(edit(base, 0, { cargo: { ...getUnit(base, 1), id: 9, count: 2 } }));
