@@ -93,7 +93,14 @@ const KEYS: Record<string, Button> = {
   Enter: 'confirm', KeyZ: 'confirm', Space: 'confirm', KeyX: 'cancel', Escape: 'cancel',
   KeyN: 'next', KeyE: 'end',
 };
+/** 押しても始めないキー。Esc はブラウザが操作とみなさず、音を鳴らせない。 */
+const NOT_START = ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];
 addEventListener('keydown', (e) => {
+  if (app.waiting) {
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || NOT_START.includes(e.key)) return;
+    e.preventDefault();
+    return app.start();
+  }
   const button = KEYS[e.code];
   if (!button || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();

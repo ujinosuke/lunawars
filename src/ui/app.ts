@@ -57,6 +57,11 @@ interface Anim {
 /** タイトルの地平線に並べる部隊。 */
 const PARADE: readonly UnitTypeId[] = ['tank', 'heavyInfantry', 'buggy', 'fortress', 'artillery', 'airlifter'];
 
+/** 遊ぶ人が指で操作する端末か。 */
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+/** 始めた瞬間に白く光り、タイトルが現れるまでの長さ（ミリ秒）。 */
+const OPENING = 450;
+
 const exp = (u: Unit): string => expText(u.exp);
 
 const rangeText = (w: Weapon): string => (w.range[0] === w.range[1] ? `${w.range[1]}` : `${w.range[0]}-${w.range[1]}`);
@@ -67,7 +72,10 @@ export class App {
   cursor: Hex;
   camera = { x: 0, y: 0 };
   private terrain: HTMLCanvasElement;
-  private scene: 'title' | 'game' | 'story' = 'title';
+  /** boot は「クリックしてスタート」。ブラウザは操作の前に音を鳴らせないので、ここで最初の操作を待つ。 */
+  private scene: 'boot' | 'title' | 'game' | 'story' = 'boot';
+  /** タイトルを開いた時刻。 */
+  private opened = -OPENING;
   private story: Story | null = null;
   private selection: Selection | null = null;
   /** 敵や行動済みユニットの移動範囲を眺めているとき。 */
@@ -102,7 +110,6 @@ export class App {
     this.terrain = renderTerrain(this.state);
     this.cursor = this.state.camps[0];
     this.focus(this.cursor);
-    this.sound.bgm('title');
     this.saved.onChange = (received) => {
       if (this.scene === 'game') this.newer ||= received && this.saved.value !== null;
       else if (this.menu && this.menu === this.modeMenu) this.openModeMenu(this.menu.index);
@@ -123,6 +130,18 @@ export class App {
   }
 
   // ---- 入力 ----
+
+  /** 最初の操作を待っているか。 */
+  get waiting(): boolean {
+    return this.scene === 'boot';
+  }
+
+  /** 最初の操作で、曲の一撃と同時にタイトルを出す。 */
+  start(): void {
+    this.scene = 'title';
+    this.opened = this.now;
+    this.sound.bgm('title');
+  }
 
   /** まだ送っていない保存をすぐ送る。ページが隠れるときに呼ぶ。 */
   flush(): void {
@@ -150,6 +169,7 @@ export class App {
   }
 
   click(x: number, y: number, touch = false): void {
+    if (this.waiting) return this.start();
     if (this.scene === 'story') {
       this.sound.play('cursor');
       return this.story!.click(x, y);
@@ -230,7 +250,7 @@ export class App {
       if (this.menu.onCancel) this.sound.play('cancel');
       return this.menu.onCancel?.();
     }
-    if (this.scene === 'title' || this.aiTurn) return;
+    if (this.waiting || this.scene === 'title' || this.aiTurn) return;
     this.sound.play('cancel');
     if (this.stopAfterAttack()) return;
     if (this.selection || this.inspect) {
@@ -673,7 +693,7 @@ export class App {
   /** 戦う前の物語を見せてから、面を始める。 */
   private playStage(i: number): void {
     const { before, map } = STAGES[i];
-    this.sound.bgm('title');
+    this.sound.bgm('briefing');
     this.tell(STAGES[i], before, () => this.startStage(map));
   }
 
@@ -964,8 +984,15 @@ export class App {
     ctx.imageSmoothingEnabled = false;
     this.playCues();
     if (this.scene === 'story') return this.story!.draw(ctx, now);
+    if (this.waiting) return this.drawBoot(ctx);
     if (this.scene === 'title') {
       this.drawTitle(ctx);
+      const flash = 1 - (now - this.opened) / OPENING;
+      if (flash > 0) {
+        ctx.globalAlpha = Math.ceil(flash * 6) / 6;
+        rect(ctx, '777', 0, 0, SCREEN_W, SCREEN_H);
+        ctx.globalAlpha = 1;
+      }
       this.menu?.draw(ctx);
       return;
     }
@@ -1079,12 +1106,22 @@ export class App {
 
   private logo: HTMLCanvasElement | null = null;
 
-  private drawTitle(ctx: Ctx): void {
+  private drawBoot(ctx: Ctx): void {
+    this.drawStars(ctx);
+    if (Math.floor(this.now / 600) % 2 === 0) text(ctx, TOUCH ? 'タップしてスタート' : 'クリックしてスタート', 128, 100, '777', 'center');
+    if (this.sound.settings.bgm || this.sound.settings.sfx) text(ctx, '音が出ます', 128, 128, '446', 'center');
+  }
+
+  private drawStars(ctx: Ctx): void {
     rect(ctx, '000', 0, 0, SCREEN_W, SCREEN_H);
     ctx.fillStyle = css('446');
     for (let i = 0; i < 90; i++) {
       if (Math.floor(this.now / 300 + i) % 17 !== 0) ctx.fillRect(Math.floor(noise(i, 0, 51) * 256), Math.floor(noise(i, 1, 51) * 150), 1, 1);
     }
+  }
+
+  private drawTitle(ctx: Ctx): void {
+    this.drawStars(ctx);
     if (!this.logo) {
       const g = makeCanvas(textWidth('LUNAWARS'), 12);
       text(g, 'LUNAWARS', 0, 0, '777');
