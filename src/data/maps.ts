@@ -1,6 +1,8 @@
 import type { Side, UnitTypeId } from './units';
 
 export interface MapDef {
+  /** 保存に使う名前。公開したあとは変えない。 */
+  id: string;
   name: string;
   /** . 平地  = 道路  # 橋  h 丘  w 荒地  M 山脈  v 谷  A/B 両軍の司令塔  F 中立工場  a/b 両軍の工場 */
   rows: readonly string[];
@@ -23,6 +25,7 @@ const LEFT: readonly Placement[] = [
 
 /** 点対称のマップ。両軍の条件が同じになる。 */
 export const MAP_RILLE: MapDef = {
+  id: 'rille',
   name: '静かの谷',
   rows: [
     'wh..wMwvw.w...hw',
@@ -65,6 +68,7 @@ const FACTORY_STOCK: readonly { c: number; r: number; units: readonly UnitTypeId
 
 /** 全23種が登場する、工場を奪い合うマップ。点対称。 */
 export const MAP_SMELTER: MapDef = {
+  id: 'smelter',
   name: '熱の入江',
   rows: rotate([
     'hwMM.hh..wMMvMw..hh.MMwh',

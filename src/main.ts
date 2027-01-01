@@ -83,7 +83,10 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 // 音は操作のなかでしか鳴らし始められない。iPhone は touchend、ほかは click とキーで受け取る。
 // 操作そのものの処理より先に済むよう、capture で登録する
 for (const type of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(type, () => app.sound.unlock(), { capture: true, passive: true });
-document.addEventListener('visibilitychange', () => app.sound.setVisible(!document.hidden));
+document.addEventListener('visibilitychange', () => {
+  app.sound.setVisible(!document.hidden);
+  if (document.hidden) app.saved.flush();
+});
 
 const KEYS: Record<string, Button> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
