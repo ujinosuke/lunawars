@@ -20,8 +20,9 @@ export async function bundle() {
     export { MAPS } from ${from('data/maps.ts')};
     export { nextActionsAt } from ${from('core/aiLevel.ts')};
     export { apply } from ${from('core/game.ts')};
-    export { createGame, getUnit } from ${from('core/state.ts')};
-    export { matchup } from ${from('core/combat.ts')};`);
+    export { createGame, defOf, getUnit } from ${from('core/state.ts')};
+    export { canMove, reachable } from ${from('core/movement.ts')};
+    export { matchup, weaponAgainst } from ${from('core/combat.ts')};`);
   await build({
     configFile: false, logLevel: 'error', root: dir,
     build: { outDir: 'out', minify: false, lib: { entry: join(dir, 'entry.ts'), formats: ['es'], fileName: () => 'core.mjs' } },

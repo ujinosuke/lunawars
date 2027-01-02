@@ -7,16 +7,18 @@ export const HELD_OUT = [3, 7, 9, 12, 14, 18];
 const TRAIN = Array.from({ length: 18 }, (_, i) => i + 1).filter((m) => !HELD_OUT.includes(m));
 /** 各回戦で残す数と、1組あたりの乱数の数。成績のよいものほど、たくさん戦わせて確かめる。 */
 const ROUNDS = [{ keep: 12, seeds: 1 }, { keep: 6, seeds: 2 }, { keep: 3, seeds: 4 }];
-const START = { progress: 2.5, caution: 0.4, selfLoss: 0.8, attackBar: 0.3, effort: 0.5, setup: 1, wall: 0.5, encircled: 0.4 };
+const START = { progress: 3.35, caution: 0.36, selfLoss: 0.96, attackBar: 1, effort: 0.45, setup: 0.3, wall: 1, encircled: 0.82 };
+/** 上限。setup が高いと、囲む前に攻撃してしまい、包囲を使わない戦い方になる。 */
+const MAX = { setup: 0.5 };
 
 const [generations = '5', from = '{}'] = process.argv.slice(2);
 const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
 const mutate = (w, size) => Object.fromEntries(Object.entries(w).map(([k, v]) =>
-  [k, Number((Math.random() < 0.5 ? v : Math.max(0.02, v) * Math.exp(gauss() * size)).toFixed(3))]));
+  [k, Number(Math.min(MAX[k] ?? Infinity, Math.random() < 0.5 ? v : Math.max(0.02, v) * Math.exp(gauss() * size)).toFixed(3))]));
 
 const core = await bundle();
 let best = { ...START, ...JSON.parse(from) };
-let seed = 100_000;
+let seed = 200_000;
 for (let g = 1; g <= Number(generations); g++) {
   let field = [best, ...Array.from({ length: ROUNDS[0].keep - 1 }, () => mutate(best, 0.6 / Math.sqrt(g)))]
     .map((w, i) => ({ w, name: `strong:${JSON.stringify(w)}`, parent: i === 0, points: 0, games: 0 }));

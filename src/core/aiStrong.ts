@@ -25,7 +25,7 @@ export interface StrongWeights extends AiWeights {
 
 /** tools/tune.mjs で、普通のAIと戦わせて学習させた値。 */
 export const STRONG_WEIGHTS: StrongWeights = {
-  progress: 3.35, caution: 0.36, selfLoss: 0.96, attackBar: 1, effort: 0.45, setup: 1.9, wall: 1, encircled: 0.82,
+  progress: 3.35, caution: 0.36, selfLoss: 0.96, attackBar: 1, effort: 0.45, setup: 0.3, wall: 1, encircled: 0.82,
 };
 
 export function strongActions(s: GameState, weights: StrongWeights = STRONG_WEIGHTS): Action[] {
@@ -35,8 +35,11 @@ export function strongActions(s: GameState, weights: StrongWeights = STRONG_WEIG
 /** 読む手数と、各段で残す攻め方の数。 */
 const DEPTH = 4;
 const BEAM = 3;
-/** 包囲の穴埋めを探す、有望な最初の攻撃の数。 */
-const SETUPS = 3;
+/** 包囲の穴埋めを探す、有望な攻撃の数と、その1つごとに試す埋め方の数。 */
+const SETUPS = 6;
+const FILLS = 3;
+/** 2部隊で穴を埋めるときに組み合わせる、損の少ない動かし方の数。 */
+const PAIRS = 12;
 /** 壁になるかを調べる、有望な行き先の数。 */
 const WALL_SPOTS = 6;
 const RING = 0b111111;
@@ -48,8 +51,9 @@ interface Plan {
   chance: number[];
   score: number;
   used: readonly number[];
-  /** 最初に行う操作。結果を見てから考え直すので、2手目からは覚えない。 */
+  /** 最初の攻撃までの操作。包囲の穴埋めも含む。結果を見てから考え直すので、2つ目の攻撃からは覚えない。 */
   first: Action[];
+  struck: boolean;
 }
 
 class StrongPlanner extends Planner {
@@ -140,7 +144,7 @@ class StrongPlanner extends Planner {
     const ring = neighbors(d.pos);
     const spots = fighters.flatMap((u) => ring.filter((h) => this.canStand(u, h)).map((h) => ({ u, h })));
     if (spots.length === 0) return null;
-    const start: Plan = { s: this.s, chance: Array.from({ length: MAX_COUNT + 1 }, (_, n) => (n === d.count ? 1 : 0)), score: 0, used: [], first: [] };
+    const start: Plan = { s: this.s, chance: Array.from({ length: MAX_COUNT + 1 }, (_, n) => (n === d.count ? 1 : 0)), score: 0, used: [], first: [], struck: false };
     let beam: Plan[] = [start];
     let best: Plan | null = null;
     for (let depth = 0; depth < DEPTH && beam.length > 0; depth++) {
@@ -148,16 +152,14 @@ class StrongPlanner extends Planner {
       for (const plan of beam) {
         const grown: { plan: Plan; u: Unit; h: Hex }[] = [];
         for (const { u, h } of spots) {
-          const after = plan.used.includes(u.id) || (unitAt(plan.s, h)?.id ?? u.id) !== u.id ? null : this.strikeWith(plan, u, h, d, extra);
+          // 動き終えて攻撃を待っている部隊は、ほかの部隊が先に動くと攻撃できなくなる
+          const late = u.moved && plan.used.length > 0;
+          const after = late || plan.used.includes(u.id) || (unitAt(plan.s, h)?.id ?? u.id) !== u.id ? null : this.strikeWith(plan, u, h, d, extra);
           if (after) grown.push({ plan: after, u, h });
         }
         next.push(...grown.map((g) => g.plan));
-        if (depth === 0) {
-          for (const { u, h } of grown.sort((a, b) => b.plan.score - a.plan.score).slice(0, SETUPS)) {
-            const ready = this.closeRing(plan, u, h, d);
-            const after = ready && this.strikeWith(ready, u, h, d, extra);
-            if (after) next.push(after);
-          }
+        for (const { u, h } of grown.sort((a, b) => b.plan.score - a.plan.score).slice(0, SETUPS)) {
+          for (const ready of this.closeRing(plan, u, h, d)) next.push(this.strikeWith(ready, u, h, d, extra));
         }
       }
       next.sort((a, b) => b.score - a.score);
@@ -197,32 +199,44 @@ class StrongPlanner extends Planner {
     return {
       s: relocate(s, { ...placed, count: Math.max(1, Math.round(left / alive)) }),
       chance, score: plan.score + gain - lost * this.x.selfLoss - price, used: [...plan.used, u.id],
-      first: plan.first.length > 0 ? plan.first : this.going(u, h, { type: 'attack', unit: u.id, target: d.id }),
+      first: plan.struck ? plan.first : [...plan.first, ...this.going(u, h, { type: 'attack', unit: u.id, target: d.id })], struck: true,
     };
   }
 
-  /** u が h から攻める前に、ほかの部隊を1つ動かせば包囲になるなら、いちばん損の少ない動かし方を返す。 */
-  private closeRing(plan: Plan, u: Unit, h: Hex, d: Unit): Plan | null {
+  /** u が h から攻める前に、ほかの部隊を1つか2つ動かせば包囲になるなら、損の少ない動かし方をいくつか返す。 */
+  private closeRing(plan: Plan, u: Unit, h: Hex, d: Unit): Plan[] {
     const ring = neighbors(d.pos);
-    if (!ring.every((n) => inMap(this.s, n))) return null;
+    if (u.moved || !ring.every((n) => inMap(this.s, n))) return [];
     const cover = (from: Hex): number => ring.reduce((bits, n, i) => (distance(from, n) <= 1 ? bits | (1 << i) : bits), 0);
-    const near = this.mine.filter((x) => x.id !== u.id && distance(x.pos, d.pos) <= 2);
-    const held = (skip: number): number => near.reduce((bits, x) => (x.id === skip ? bits : bits | cover(x.pos)), cover(h));
-    if (held(-1) === RING) return null;
-    let best: { price: number; unit: Unit; to: Hex } | null = null;
+    const near = plan.s.units.filter((x) => x.side === this.side && x.id !== u.id && distance(x.pos, d.pos) <= 2).map((x) => ({ id: x.id, bits: cover(x.pos) }));
+    const held = (...skip: number[]): number => near.reduce((bits, x) => (skip.includes(x.id) ? bits : bits | x.bits), cover(h));
+    if (held() === RING) return [];
+    const fills: { price: number; unit: Unit; to: Hex; bits: number }[] = [];
     for (const x of this.mine) {
-      if (x.id === u.id || x.id === this.pinned || x.id === this.keeper || isFixed(x) || x.cargo || !this.ready(x)) continue;
+      if (x.id === u.id || plan.used.includes(x.id) || x.id === this.pinned || x.id === this.keeper || isFixed(x) || x.cargo || !this.ready(x)) continue;
       if (distance(x.pos, d.pos) > defOf(x).move + 2) continue;
-      const need = RING & ~held(x.id);
+      const now = held(x.id);
       for (const to of around(d.pos)) {
-        if (sameHex(to, h) || sameHex(to, x.pos) || (cover(to) & need) !== need || !this.canStand(x, to)) continue;
-        const price = this.x.setup + Math.max(-1, this.standing(x, x.pos) - this.standing(x, to));
-        if (!best || price < best.price) best = { price, unit: x, to };
+        const bits = cover(to);
+        if (sameHex(to, h) || sameHex(to, x.pos) || (bits & ~now) === 0 || !this.canStand(x, to) || unitAt(plan.s, to)) continue;
+        fills.push({ price: this.x.setup + Math.max(-1, this.standing(x, x.pos) - this.standing(x, to)), unit: x, to, bits });
       }
     }
-    if (!best) return null;
-    const { unit, to, price } = best;
-    return { ...plan, s: relocate(plan.s, { ...unit, pos: to }), score: plan.score - price, used: [...plan.used, unit.id], first: [{ type: 'move', unit: unit.id, to }] };
+    fills.sort((a, b) => a.price - b.price);
+    let found = fills.filter((f) => (held(f.unit.id) | f.bits) === RING).slice(0, FILLS).map((f) => [f]);
+    if (found.length === 0) {
+      const cheap = fills.slice(0, PAIRS);
+      found = cheap.flatMap((a, i) => cheap.slice(i + 1)
+        .filter((b) => a.unit.id !== b.unit.id && !sameHex(a.to, b.to) && (held(a.unit.id, b.unit.id) | a.bits | b.bits) === RING)
+        .map((b) => [a, b])).slice(0, 1);
+    }
+    return found.map((pair) => ({
+      ...plan,
+      s: pair.reduce((s, f) => relocate(s, { ...f.unit, pos: f.to }), plan.s),
+      score: plan.score - pair.reduce((sum, f) => sum + f.price, 0),
+      used: [...plan.used, ...pair.map((f) => f.unit.id)],
+      first: plan.struck ? plan.first : [...plan.first, ...pair.map((f): Action => ({ type: 'move', unit: f.unit.id, to: f.to }))],
+    }));
   }
 
   // ---- 移動 ----
