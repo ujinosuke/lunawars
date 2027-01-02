@@ -14,7 +14,7 @@ import { decodeBattle, type Battle } from '../save/battle';
 import { openCloud } from '../save/cloud';
 import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress, type Progress } from '../save/progress';
 import { browserStorage, Slot } from '../save/slot';
-import { BattleScene, explosion, type Cue } from './battle';
+import { BattleScene, explosion, WIPE_MS, type Cue } from './battle';
 import { css, expText, frame, noise, panel, rect, SCREEN_H, SCREEN_W, text, textWidth, type Ctx } from './gfx';
 import { logoImage } from './logo';
 import { Menu, type MenuItem } from './menu';
@@ -587,10 +587,19 @@ export class App {
     const events = this.dispatch({ type: 'attack', unit: a.id, target: d.id });
     const battle = events.find((e) => e.type === 'battle')!;
     const scene = new BattleScene(before, battle.attacker, battle.defender, battle.matchup, battle.left, this.stage?.farSide);
-    // 戦闘画面が閉じていく間も地図に見えるよう、ここから描いておく
-    this.doomed = [battle.defender, battle.attacker].filter((u) => !this.state.units.some((x) => x.id === u.id));
+    // 保存は結果まで済ませ、地図は戦闘画面が覆いきるまで戦う前のまま見せる。先に変えると、結果がわかってしまう
+    const after = this.state;
+    this.state = before;
+    const reveal = () => {
+      this.state = after;
+      this.doomed = [battle.defender, battle.attacker].filter((u) => !after.units.some((x) => x.id === u.id));
+    };
     this.sound.setBattle(true);
-    this.play(scene.ms, true, (ctx, t) => scene.draw(ctx, t), () => {
+    this.play(scene.ms, true, (ctx, t) => {
+      scene.draw(ctx, t);
+      if (t >= WIPE_MS && this.state === before) reveal();
+    }, () => {
+      reveal(); // 覆いきる前にとばしたとき
       this.sound.setBattle(false);
       this.explodeDoomed(() => {
         if (this.state.result) this.showResult();
