@@ -130,11 +130,17 @@ export const DRAW: Record<UnitTypeId, Draw> = {
     p.wheel(9, 23, 6, 'b').wheel(29, 23, 6, 'b');
   },
   artillery: (p) => {
-    // 発破用の爆薬を打ち出す太い筒の束
-    p.track(3, 33, 20, 9);
-    p.poly('b', [2, 15, 32, 15, 35, 21, 3, 21], 2).hazard(4, 18, 9, 2).box('b', 25, 9, 7, 7, 3).box('g', 28, 10, 4, 3.4, 3);
-    p.poly('b', [5, 16, 8, 10, 19, 10, 21, 16], 1);
-    p.bar('s', 8, 13, 23, 3, 4.6, 2).bar('s', 12, 15, 27, 5, 4.6, 3).disc('s', 23, 3.4, 1.4, 0).disc('s', 27, 5.4, 1.4, 0).bar('r', 15, 9, 19, 12.5, 1.2, 2, false).muzzle(27, 4);
+    // ロケットランチャー。発射口の並ぶ箱を、丸い台座からななめ上へ向ける
+    p.track(2, 37, 21, 8).poly('b', [1, 15, 5, 14, 9, 17, 29, 17, 32, 14, 37, 15, 39, 20, 37, 23, 2, 23], 2).hazard(24, 19, 9, 1.8);
+    // 箱の中心から、筒の向きに u、それと直角に v だけ離れた点
+    const cos = Math.cos(Math.PI / 9);
+    const sin = Math.sin(Math.PI / 9);
+    const at = (u: number, v: number): [number, number] => [15.5 + (u - p.kick) * cos + v * sin, 10 - (u - p.kick) * sin + v * cos];
+    p.poly('s', [...at(10, -5.25), ...at(16, -3.85), ...at(16, 5.25), ...at(10, 5.25)], 0);
+    p.poly('b', [...at(-10, -5.25), ...at(10, -5.25), ...at(10, 5.25), ...at(-10, 5.25)], 3);
+    p.bar('b', ...at(-9, 1.8), ...at(9, 1.8), 1, 1, false).bar('b', ...at(9, -4.25), ...at(9, 4.25), 1.6, 4, false);
+    for (const u of [11.8, 14.4]) for (const v of [-2.5, 0.7, 3.8]) p.px('s', 4, ...at(u, v));
+    p.muzzle(...at(16, 0)).disc('b', 15, 16.6, 4, 4).disc('s', 15, 16.6, 1.6, 3);
   },
   longArtillery: (p) => {
     p.track(3, 31, 20, 9);
