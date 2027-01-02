@@ -23,8 +23,9 @@ export interface StrongWeights extends AiWeights {
   encircled: number;
 }
 
+/** tools/tune.mjs で、普通のAIと戦わせて学習させた値。 */
 export const STRONG_WEIGHTS: StrongWeights = {
-  progress: 2.5, caution: 0.4, selfLoss: 0.8, attackBar: 0.3, effort: 0.5, setup: 1, wall: 0.5, encircled: 0.4,
+  progress: 3.35, caution: 0.36, selfLoss: 0.96, attackBar: 1, effort: 0.45, setup: 1.9, wall: 1, encircled: 0.82,
 };
 
 export function strongActions(s: GameState, weights: StrongWeights = STRONG_WEIGHTS): Action[] {
