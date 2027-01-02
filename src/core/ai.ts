@@ -27,7 +27,7 @@ export interface AiWeights {
 
 export const AI_WEIGHTS: AiWeights = { progress: 2.5, caution: 0.4, selfLoss: 0.8, attackBar: 0.3 };
 
-const WORTH: Record<UnitTypeId, number> = {
+export const WORTH: Record<UnitTypeId, number> = {
   infantry: 7, heavyInfantry: 8, bike: 9,
   tank: 10, fastTank: 12, lightTank: 8, heavy: 13, armored: 13, assault: 13, fortress: 18,
   buggy: 11, rocketBuggy: 10, artillery: 13, longArtillery: 13, antiAir: 10, samCar: 12,
@@ -36,14 +36,14 @@ const WORTH: Record<UnitTypeId, number> = {
 };
 
 /** count 機の部隊の値打ち。1機でも残れば工場で全回復できるので、全滅だけは大きく損をする。 */
-const worth = (type: UnitTypeId, count: number): number =>
+export const worth = (type: UnitTypeId, count: number): number =>
   (count <= 0 ? 0 : WORTH[type] * (0.3 + (0.7 * Math.min(count, MAX_COUNT)) / MAX_COUNT));
 
-const canCapture = (u: Unit): boolean => defOf(u).canCapture === true;
-const isFixed = (u: Unit): boolean => defOf(u).moveClass === 'fixed';
+export const canCapture = (u: Unit): boolean => defOf(u).canCapture === true;
+export const isFixed = (u: Unit): boolean => defOf(u).moveClass === 'fixed';
 
 /** 目的地。offset はターン数で、小さいほど優先する。 */
-interface Goal {
+export interface Goal {
   hex: Hex;
   offset: number;
 }
@@ -53,25 +53,33 @@ export function nextActions(s: GameState, weights: AiWeights = AI_WEIGHTS): Acti
   return new Planner(s, weights).next();
 }
 
-class Planner {
-  private readonly side: Side;
-  private readonly mine: Unit[];
-  private readonly foes: Unit[];
-  private readonly home: Hex;
-  private readonly enemyCamp: Hex;
-  /** 工場の中にいる、今すぐ配置できるかもしれない部隊。 */
-  private readonly garrison: Unit[];
-  private readonly reaches = new Map<number, Map<string, Reach>>();
-  private readonly strikes = new Map<string, Set<string>>();
-  private readonly fields = new Map<string, Float64Array>();
-  private readonly goalCache = new Map<number, Goal[]>();
-  /** 司令塔を守るために戻る部隊。 */
-  private readonly keeper: number;
-  /** 司令塔から離れると占領されてしまう部隊。 */
-  private readonly pinned: number;
+/** 目的地までのターン数の表。地形と目的地だけで決まるので、同じ戦いの間は次の手でも使い回す。 */
+const fieldCache = new WeakMap<GameState['terrain'], Map<string, Float64Array>>();
+const FIELD_LIMIT = 600;
 
-  constructor(private readonly s: GameState, private readonly w: AiWeights) {
+export class Planner {
+  protected readonly side: Side;
+  protected readonly mine: Unit[];
+  protected readonly foes: Unit[];
+  protected readonly home: Hex;
+  protected readonly enemyCamp: Hex;
+  /** 工場の中にいる、今すぐ配置できるかもしれない部隊。 */
+  protected readonly garrison: Unit[];
+  protected readonly reaches = new Map<number, Map<string, Reach>>();
+  protected readonly strikes = new Map<string, Set<string>>();
+  protected readonly fields: Map<string, Float64Array>;
+  protected readonly goalCache = new Map<number, Goal[]>();
+  /** 司令塔を守るために戻る部隊。 */
+  protected readonly keeper: number;
+  /** 司令塔から離れると占領されてしまう部隊。 */
+  protected readonly pinned: number;
+
+  constructor(protected readonly s: GameState, protected readonly w: AiWeights) {
     this.side = s.side;
+    let fields = fieldCache.get(s.terrain);
+    if (!fields) fieldCache.set(s.terrain, fields = new Map());
+    if (fields.size > FIELD_LIMIT) fields.clear();
+    this.fields = fields;
     this.mine = s.units.filter((u) => u.side === s.side);
     this.foes = s.units.filter((u) => u.side !== s.side);
     this.home = s.camps[s.side];
@@ -95,22 +103,22 @@ class Planner {
 
   // ---- 下ごしらえ ----
 
-  private reach(u: Unit): Map<string, Reach> {
+  protected reach(u: Unit): Map<string, Reach> {
     let r = this.reaches.get(u.id);
     if (!r) this.reaches.set(u.id, r = reachable(this.s, u));
     return r;
   }
 
-  private ready(u: Unit): boolean {
+  protected ready(u: Unit): boolean {
     return canMove(this.s, u);
   }
 
-  private index(h: Hex): number {
+  protected index(h: Hex): number {
     return h.r * this.s.cols + h.c;
   }
 
   /** 各ヘックスから、いちばん都合のよい目的地までのターン数。地形だけで見積もり、部隊やZOCは無視する。 */
-  private field(goals: readonly Goal[], moveClass: MoveClass, move: number): Float64Array {
+  protected field(goals: readonly Goal[], moveClass: MoveClass, move: number): Float64Array {
     const key = `${moveClass}${move}|${goals.map((g) => `${hexKey(g.hex)}:${g.offset.toFixed(2)}`).join(' ')}`;
     const known = this.fields.get(key);
     if (known) return known;
@@ -120,17 +128,33 @@ class Planner {
       const c = TERRAIN[terrainAt(s, h)].cost[moveClass];
       return c === 'all' ? 1 : c === null ? Infinity : c / move;
     };
+    // 近い順に取り出す二分ヒープ
     const open: { h: Hex; d: number }[] = [];
     const push = (h: Hex, d: number): void => {
       if (d >= out[this.index(h)]) return;
       out[this.index(h)] = d;
       let i = open.length;
-      while (i > 0 && open[i - 1].d < d) i--;
-      open.splice(i, 0, { h, d });
+      for (let up = (i - 1) >> 1; i > 0 && open[up].d > d; up = (i - 1) >> 1) { open[i] = open[up]; i = up; }
+      open[i] = { h, d };
+    };
+    const pop = (): { h: Hex; d: number } => {
+      const top = open[0];
+      const last = open.pop()!;
+      if (open.length > 0) {
+        let i = 0;
+        for (let down = 1; down < open.length; down = i * 2 + 1) {
+          if (down + 1 < open.length && open[down + 1].d < open[down].d) down++;
+          if (open[down].d >= last.d) break;
+          open[i] = open[down];
+          i = down;
+        }
+        open[i] = last;
+      }
+      return top;
     };
     for (const g of goals) push(g.hex, g.offset);
     while (open.length > 0) {
-      const { h, d } = open.pop()!;
+      const { h, d } = pop();
       if (d > out[this.index(h)]) continue;
       // 目的地に直接入れないとき（山の上の敵など）も、隣までは行く
       const c = enter(h);
@@ -142,13 +166,13 @@ class Planner {
     return out;
   }
 
-  private turnsTo(u: Unit, from: Hex, to: Hex): number {
+  protected turnsTo(u: Unit, from: Hex, to: Hex): number {
     const d = defOf(u);
     return this.field([{ hex: to, offset: 0 }], d.moveClass, Math.max(1, d.move))[this.index(from)];
   }
 
   /** 次の敵の番に、e が移動してから w で撃てるヘックス。 */
-  private strike(e: Unit, w: Weapon): Set<string> {
+  protected strike(e: Unit, w: Weapon): Set<string> {
     const key = `${e.id}:${w.range.join('-')}`;
     let set = this.strikes.get(key);
     if (set) return set;
@@ -160,40 +184,49 @@ class Planner {
     return set;
   }
 
-  /** u が h で敵の番を迎えたときに失いそうな値打ち。 */
-  private danger(u: Unit, h: Hex): number {
+  /** 次の敵の番に、h にいる u を撃てる敵と、その敵が倒しそうな機数。 */
+  protected hitsOn(u: Unit, h: Hex): { foe: Unit; kills: number }[] {
     const def = defOf(u);
     const cover = def.moveClass === 'air' ? 0 : TERRAIN[terrainAt(this.s, h)].defense;
     const open = 100 - Math.min(100, def.defense + cover);
-    const hits: number[] = [];
+    const hits: { foe: Unit; kills: number }[] = [];
     for (const e of this.foes) {
       const weapon = weaponAgainst(e, u);
       if (!weapon) continue;
       if (canMoveAndFire(e, weapon) ? !this.strike(e, weapon).has(hexKey(h)) : !inRange(e, { ...u, pos: h })) continue;
-      hits.push((weapon.power * open * e.count) / 10000);
+      hits.push({ foe: e, kills: (weapon.power * open * e.count) / 10000 });
     }
-    // 全員がこの部隊だけを狙うとは限らない。強い順に割り引いて足す
-    const loss = hits.sort((a, b) => b - a).slice(0, 4).reduce((sum, x, i) => sum + x / (i + 1), 0);
+    return hits;
+  }
+
+  /** kills の攻撃を受けたときに失いそうな値打ち。全員がこの部隊だけを狙うとは限らないので、強い順に割り引いて足す。 */
+  protected expectedLoss(u: Unit, kills: number[]): number {
+    const loss = kills.sort((a, b) => b - a).slice(0, 4).reduce((sum, x, i) => sum + x / (i + 1), 0);
     return worth(u.type, u.count) - worth(u.type, u.count - loss);
+  }
+
+  /** u が h で敵の番を迎えたときに失いそうな値打ち。 */
+  protected danger(u: Unit, h: Hex): number {
+    return this.expectedLoss(u, this.hitsOn(u, h).map((x) => x.kills));
   }
 
   // ---- 司令塔 ----
 
-  private winNow(): Action[] | null {
+  protected winNow(): Action[] | null {
     const key = hexKey(this.enemyCamp);
     const u = this.mine.find((x) => canCapture(x) && this.ready(x) && this.reach(x).has(key));
     return u ? [{ type: 'move', unit: u.id, to: this.enemyCamp }] : null;
   }
 
   /** 次の敵の番に、司令塔を占領されてしまうか。 */
-  private campOpen(s: GameState): boolean {
+  protected campOpen(s: GameState): boolean {
     const key = hexKey(this.home);
     return s.units.some((e) => e.side !== this.side && canCapture(e)
       && distance(e.pos, this.home) <= defOf(e).move && reachable(s, e).has(key));
   }
 
   /** 司令塔を占領されそうなら、部隊を1つ乗せてふさぐ。まず攻撃で防ぐことを考え、ふさげる部隊が残り1つなら先に動かす。 */
-  private guardCamp(afterAttacks: boolean): Action[] | null {
+  protected guardCamp(afterAttacks: boolean): Action[] | null {
     if (!this.campOpen(this.s)) return null;
     const key = hexKey(this.home);
     const blockers = this.mine.filter((u) => this.ready(u) && this.reach(u).has(key));
@@ -204,7 +237,7 @@ class Planner {
   }
 
   /** 敵の歩兵が近づいているとき、いちばん早く戻れる部隊を1つ司令塔に向かわせる。 */
-  private pickKeeper(): number {
+  protected pickKeeper(): number {
     const near = this.foes.some((e) => [e, e.cargo].some((x) => x && canCapture(x))
       && this.turnsTo(e, e.pos, this.home) <= 2.5);
     if (!near) return -1;
@@ -220,7 +253,7 @@ class Planner {
 
   // ---- 工場の占領 ----
 
-  private captureFactory(): Action[] | null {
+  protected captureFactory(): Action[] | null {
     let best: { score: number; unit: number; to: Hex } | null = null;
     for (const f of this.s.factories) {
       if (f.owner === this.side) continue;
@@ -237,7 +270,7 @@ class Planner {
   // ---- 攻撃 ----
 
   /** 倒す値打ち。司令塔や工場を狙う歩兵と、自分の司令塔に居座る敵は高くつける。 */
-  private priority(e: Unit): number {
+  protected priority(e: Unit): number {
     let extra = e.cargo ? worth(e.cargo.type, e.cargo.count) * 0.7 : 0;
     if (sameHex(e.pos, this.enemyCamp) && this.mine.some((u) => canCapture(u) && this.turnsTo(u, u.pos, e.pos) <= 2)) extra += 8;
     if (canCapture(e)) {
@@ -250,7 +283,7 @@ class Planner {
   }
 
   /** a を at に置いて d を攻撃したときの、得た値打ち − 失った値打ち。乱数は出現率で平均する。 */
-  private exchange(a: Unit, at: Hex, d: Unit, extra: number): number {
+  protected exchange(a: Unit, at: Hex, d: Unit, extra: number): number {
     const placed = { ...a, pos: at };
     const s = sameHex(at, a.pos) ? this.s : { ...this.s, units: this.s.units.map((u) => (u.id === a.id ? placed : u)) };
     const m = matchup(s, placed, d);
@@ -266,7 +299,7 @@ class Planner {
     return gain - loss * this.w.selfLoss;
   }
 
-  private bestAttack(): Action[] | null {
+  protected bestAttack(): Action[] | null {
     const attackers = this.mine.filter((u) => !u.attacked && !u.finished);
     const canJoin = (u: Unit, h: Hex): boolean => sameHex(u.pos, h) || (this.ready(u) && this.reach(u).has(hexKey(h)));
     let best: { score: number; actions: Action[] } | null = null;
@@ -308,13 +341,13 @@ class Planner {
   // ---- 目的地 ----
 
   /** u が向かう場所。積まれている部隊にも使う。 */
-  private goals(u: Unit): Goal[] {
+  protected goals(u: Unit): Goal[] {
     let g = this.goalCache.get(u.id);
     if (!g) this.goalCache.set(u.id, g = this.findGoals(u));
     return g;
   }
 
-  private findGoals(u: Unit): Goal[] {
+  protected findGoals(u: Unit): Goal[] {
     const { s, side } = this;
     if (u.id === this.keeper) return [{ hex: this.home, offset: 0 }];
     const goals: Goal[] = [];
@@ -372,15 +405,15 @@ class Planner {
   }
 
   /** 自力では遠い部隊か、動けない部隊。 */
-  private wantsRide(u: Unit): boolean {
+  protected wantsRide(u: Unit): boolean {
     return isFixed(u) || (defOf(u).move <= 4 && this.turnsLeft(u, u.pos) + this.urgency(u) > 3);
   }
 
-  private urgency(u: Unit): number {
+  protected urgency(u: Unit): number {
     return -Math.min(0, ...this.goals(u).map((g) => g.offset));
   }
 
-  private turnsLeft(u: Unit, at: Hex, by: Unit = u): number {
+  protected turnsLeft(u: Unit, at: Hex, by: Unit = u): number {
     const d = defOf(by);
     return Math.min(99, this.field(this.goals(u), d.moveClass, Math.max(1, d.move))[this.index(at)]);
   }
@@ -388,7 +421,7 @@ class Planner {
   // ---- 移動と輸送 ----
 
   /** u が h で番を終えることの点数。 */
-  private standing(u: Unit, h: Hex): number {
+  protected standing(u: Unit, h: Hex): number {
     const { s } = this;
     const def = defOf(u);
     let score = -this.w.progress * this.turnsLeft(u, h);
@@ -410,7 +443,7 @@ class Planner {
   }
 
   /** 設置兵器を n に置くことの点数。0以下なら、まだ運ぶ。 */
-  private deployment(u: Unit, n: Hex): number {
+  protected deployment(u: Unit, n: Hex): number {
     const ground = this.foes.filter((e) => defOf(e).moveClass !== 'air');
     const gap = Math.min(99, ...this.foes.map((e) => distance(e.pos, n)));
     const allies = neighbors(n).filter((h) => unitAt(this.s, h)?.side === this.side).length;
@@ -424,7 +457,7 @@ class Planner {
   }
 
   /** 積荷を運ぶ部隊を h に置いたときの、いちばんよい使い方。 */
-  private delivery(t: Unit, cargo: Unit, h: Hex): { score: number; drop: Hex | null } {
+  protected delivery(t: Unit, cargo: Unit, h: Hex): { score: number; drop: Hex | null } {
     const { s } = this;
     const risk = this.w.caution * (this.danger(t, h) * 1.5);
     let best: { score: number; drop: Hex | null } = {
@@ -448,12 +481,12 @@ class Planner {
   }
 
   /** u が h にいる味方の輸送部隊に乗ることの点数。 */
-  private boarding(u: Unit, transport: Unit): number {
+  protected boarding(u: Unit, transport: Unit): number {
     if (isFixed(u)) return 0;
     return -this.w.progress * (this.turnsLeft(u, transport.pos, transport) + 1.2) - this.w.caution * this.danger(transport, transport.pos);
   }
 
-  private bestMove(): Action[] | null {
+  protected bestMove(): Action[] | null {
     // 目的地に近い部隊から動かし、後ろの部隊に場所を空ける
     const queue = this.mine
       .filter((u) => !isFixed(u) && u.id !== this.pinned && (this.ready(u) || unloadHexes(this.s, u).length > 0))
@@ -466,7 +499,7 @@ class Planner {
     return null;
   }
 
-  private walk(u: Unit): Action[] | null {
+  protected walk(u: Unit): Action[] | null {
     let best = this.standing(u, u.pos) + 0.25;
     let to: Hex | null = null;
     for (const { hex } of this.reach(u).values()) {
@@ -479,7 +512,7 @@ class Planner {
     return to && [{ type: 'move', unit: u.id, to }];
   }
 
-  private carry(t: Unit, cargo: Unit): Action[] | null {
+  protected carry(t: Unit, cargo: Unit): Action[] | null {
     const stay = this.delivery(t, cargo, t.pos);
     let best = { score: stay.score + 0.25, actions: stay.drop ? [{ type: 'unload', unit: t.id, to: stay.drop } as Action] : null };
     if (!this.ready(t)) return best.actions;
@@ -495,7 +528,7 @@ class Planner {
 
   // ---- 工場 ----
 
-  private bestLaunch(): Action[] | null {
+  protected bestLaunch(): Action[] | null {
     const queue = this.garrison.filter((u) => this.ready(u)).sort((a, b) => WORTH[b.type] - WORTH[a.type] || a.id - b.id);
     for (const u of queue) {
       // 工場にこもっていても勝てないので、多少危なくても外へ出す
@@ -523,7 +556,7 @@ class Planner {
 }
 
 /** center から w の射程に入るヘックス。マップ外も含む。 */
-function hexesInRange(center: Hex, w: Weapon): Hex[] {
+export function hexesInRange(center: Hex, w: Weapon): Hex[] {
   const [min, max] = w.range;
   if (max === 1) return neighbors(center);
   const out: Hex[] = [];
@@ -536,4 +569,4 @@ function hexesInRange(center: Hex, w: Weapon): Hex[] {
   return out;
 }
 
-const without = (s: GameState, id: number): GameState => ({ ...s, units: s.units.filter((u) => u.id !== id) });
+export const without = (s: GameState, id: number): GameState => ({ ...s, units: s.units.filter((u) => u.id !== id) });

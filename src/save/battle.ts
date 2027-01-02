@@ -1,3 +1,4 @@
+import { isAiLevel, type AiLevel } from '../core/aiLevel';
 import type { Factory, GameState, Result, Unit } from '../core/state';
 import { TURN_LIMIT } from '../core/state';
 import type { Hex } from '../core/hex';
@@ -10,6 +11,8 @@ export interface Battle {
   readonly map: string;
   /** AIが動かす軍。2人対戦なら null。 */
   readonly ai: Side | null;
+  /** AIの強さ。強さを選べるようになる前の保存にはなく、普通とみなす。 */
+  readonly level?: AiLevel;
   readonly state: GameState;
 }
 
@@ -22,6 +25,7 @@ const REASONS: readonly Result['reason'][] = ['capture', 'annihilation', 'surren
 /** 保存された値を確かめる。壊れていたり、今のルールにない部隊や地形があれば null。 */
 export function decodeBattle(x: unknown): Battle | null {
   if (!isObject(x) || typeof x.map !== 'string' || !(x.ai === null || isSide(x.ai)) || !isObject(x.state)) return null;
+  if (x.level !== undefined && !isAiLevel(x.level)) return null;
   const s = x.state;
   if (!isInt(s.cols, 1, 999) || !isInt(s.rows, 1, 999)) return null;
   const { cols, rows } = s;

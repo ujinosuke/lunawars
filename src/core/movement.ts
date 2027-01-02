@@ -73,10 +73,9 @@ export function reachable(s: GameState, u: Unit, budget = defOf(u).move - u.spen
   }
   const moveClass = defOf(u).moveClass;
   const best = new Map<string, Reach>([[hexKey(u.pos), { hex: u.pos, cost: 0, path: [u.pos] }]]);
-  const open: Reach[] = [...best.values()];
-  while (open.length > 0) {
-    open.sort((a, b) => a.cost - b.cost);
-    const cur = open.shift()!;
+  // 移動力は整数なので、使った量ごとの列に分けて、少ない順に調べる
+  const open: Reach[][] = [[...best.values()]];
+  for (let spent = 0; spent <= budget; spent++) for (const cur of open[spent] ?? []) {
     if (best.get(hexKey(cur.hex)) !== cur) continue;
     if (!sameHex(cur.hex, u.pos) && inEnemyZoc(s, cur.hex, u.side)) continue;
     for (const hex of neighbors(cur.hex)) {
@@ -91,7 +90,7 @@ export function reachable(s: GameState, u: Unit, budget = defOf(u).move - u.spen
       if (known && known.cost <= cost) continue;
       const next = { hex, cost, path: [...cur.path, hex] };
       best.set(hexKey(hex), next);
-      open.push(next);
+      (open[cost] ??= []).push(next);
     }
   }
   for (const [key, r] of best) if (!canStop(s, u, r.hex)) best.delete(key);
