@@ -95,10 +95,10 @@ describe('敵AIの強さ', () => {
     expect(events.some((e) => e.type === 'battle' && e.attacker.type === 'infantry')).toBe(true);
   });
 
-  it('強は、両側から挟んで包囲してから攻撃する', () => {
+  it('強は、両側から挟んで包囲してから、最初の攻撃をする', () => {
     const { events } = playPhase(setup([[0, 'tank', 3, 3], [0, 'tank', 3, 5], [0, 'tank', 2, 4], [1, 'armored', 5, 4], [1, 'infantry', 8, 7]]), 'strong');
     const battles = events.filter((e) => e.type === 'battle');
-    expect(battles.some((e) => e.matchup.surrounded)).toBe(true);
+    expect(battles[0]?.matchup.surrounded).toBe(true);
   });
 
   it('強は、攻撃できない部隊で包囲の穴を埋める', () => {
