@@ -14,7 +14,8 @@ const viewX = (side: Side): number => (side === 0 ? 0 : 129);
 /** 背景を余分に描いておき、登場のあいだ横へ流す幅。 */
 const SCROLL = 30;
 
-const WIPE_MS = 220;
+/** 戦闘画面が地図を覆うまでと、最後に開くまでの長さ。 */
+export const WIPE_MS = 220;
 const ENTER_MS = 650;
 /** 地形、支援、包囲の効果を1つずつ足していく時刻。 */
 const STEP_AT = [700, 900, 1100] as const;
