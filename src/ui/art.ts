@@ -32,6 +32,15 @@ function bomb(p: Painter, x: number, y: number): void {
   p.box('y', x + 0.4, y - 1.9, 1.2, 3.8, 2, false);
 }
 
+/** 白い胴に赤い先のミサイル。(x, y) が尾で、(dx, dy) だけ先へ伸びる。 */
+function missile(p: Painter, x: number, y: number, dx: number, dy: number): void {
+  const n = Math.hypot(dx, dy);
+  const [ux, uy, ex, ey] = [dx / n, dy / n, x + dx, y + dy];
+  const r = 1.6;
+  p.bar('s', x - uy * 2.6, y + ux * 2.6, x + uy * 2.6, y - ux * 2.6, 2, 2).bar('s', x, y, ex, ey, r * 2, 4);
+  p.poly('r', [ex - uy * r, ey + ux * r, ex + ux * 3, ey + uy * 3, ex + uy * r, ey - ux * r], 2, false);
+}
+
 export const DRAW: Record<UnitTypeId, Draw> = {
   infantry: (p) => {
     // つるはしを背負い、びょう打ち銃を構える作業員
@@ -140,12 +149,12 @@ export const DRAW: Record<UnitTypeId, Draw> = {
     p.bar('s', 8, 9, 8, 3, 1.4, 3).poly('y', p.f ? [3, 2, 13, 2, 11, 5, 5, 5] : [6, 1, 11, 2, 10, 5, 6, 5], 2);
   },
   samCar: (p) => {
-    // 星を観測する皿形アンテナとミサイル
-    p.poly('b', [2, 16, 36, 16, 38, 21, 35, 24, 3, 24], 2).box('b', 28, 9, 8, 8, 3).box('g', 31, 10, 5, 4, 3).hazard(16, 19, 11, 2);
-    p.bar('s', 5, 16, 5, 9, 1.6, 3).poly('s', [1, 3, 4, 3, 9, 9, 8, 12, 4, 10], 4).px('r', 2, 9, 5);
-    for (const [x, y] of [[11, 11], [14, 14]]) p.bar('s', x, y, x + 13, y - 10, 3, 4).poly('r', [x + 12, y - 11, x + 16, y - 12, x + 14, y - 8], 2);
-    p.muzzle(28, 2).bar('s', 14, 17, 18, 9, 2, 2);
-    for (const x of [8, 18, 31]) p.wheel(x, 24.4, 4.6, 'b');
+    // 車体いっぱいに、ななめのミサイルを2段2列に積む
+    p.track(2, 37, 21, 8);
+    p.poly('b', [2, 16, 37, 16, 39, 20, 37, 23, 3, 23], 2).box('b', 30, 9, 8, 8, 3).box('g', 33, 10, 4, 4, 3);
+    p.poly('s', [4, 17, 6, 9, 20, 6, 29, 10, 29, 17], 0, false);
+    for (const [x, y] of [[4.5, 9.5], [16, 9.5], [7.5, 16.6], [19, 16.6]]) missile(p, x, y, 8, -5.5);
+    p.muzzle(28, 2);
   },
   interceptor: (p) => {
     p.poly('b', [5, 3, 9, 3, 16, 11, 8, 12], 1).poly('y', [0, 12, 5, 11, 5, 16, 0, p.f ? 17 : 14], 2, false).box('s', 4, 10, 6, 7, 2);
