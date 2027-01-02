@@ -25,6 +25,13 @@ function trooper(p: Painter, x: number, y = 29): void {
   p.box('b', x + 1.2 - d / 2, y - 6, 2.4, 2, 3);
 }
 
+/** 爆弾。(x, y) は胴の中心。丸い先は赤、胴に黄色い帯、後ろへ開いた尾びれ。 */
+function bomb(p: Painter, x: number, y: number): void {
+  p.poly('s', [x - 5.6, y - 2.5, x - 1.2, y - 1, x - 1.2, y + 1, x - 5.6, y + 2.5], 3).disc('s', x + 0.8, y, 3.4, 2, 2.5);
+  for (const dx of [2.5, 3.5]) p.px('r', 2, x + dx, y - 0.5, x + dx, y + 0.5);
+  p.box('y', x + 0.4, y - 1.9, 1.2, 3.8, 2, false);
+}
+
 export const DRAW: Record<UnitTypeId, Draw> = {
   infantry: (p) => {
     // つるはしを背負い、びょう打ち銃を構える作業員
@@ -146,12 +153,14 @@ export const DRAW: Record<UnitTypeId, Draw> = {
     p.poly('b', [10, 15, 21, 15, 9, 25, 5, 25], 3).bar('s', 14, 19.5, 27, 19.5, 2, 4).px('r', 2, 27, 19).muzzle(29, 19).hazard(11, 12, 5, 2);
   },
   attacker: (p) => {
-    // 燃料の球を背負い、下向きの噴射で浮く太い機体
-    for (const x of [13, 21]) p.disc('s', x, 6, 4, 2, 4.4).px('s', 4, x - 2, 3.5, x - 1, 3.5);
-    p.jet(11, 18, 8, 5).jet(25, 18, 8, 5);
-    p.poly('b', [1, 3, 6, 3, 10, 11, 2, 12], 1).poly('b', [3, 10, 11, 7, 26, 7, 35, 11, 34, 17, 26, 20, 11, 19], 2).poly('g', [25, 8, 31, 10, 33, 14, 25, 13], 3);
-    for (const x of [9, 15, 21]) p.hazard(x, 10, 2.4, 7);
-    p.gun(18, 18.5, 38, 19.5, 1.8).box('s', 15, 17, 8, 3.4, 3);
+    // 爆撃機。翼の下に爆弾を並べる
+    p.poly('b', [1, 2, 7, 2, 13, 10, 4, 12], 1).poly('y', [0, 11, 4, 10.6, 4, 15, 0, p.f ? 16 : 13], 2, false).box('s', 3, 9.6, 5, 6, 2);
+    p.poly('b', [6, 9, 28, 8, 36, 10, 40, 14, 34, 17, 7, 17], 2).poly('g', [28, 7.6, 33, 8, 37, 11.6, 28, 11.6], 3).hazard(11, 11, 8, 2);
+    const racks = [9.6, 20.4, 31.2];
+    for (const x of racks) p.box('s', x - 0.5, 18, 2, 3, 2);
+    p.poly('b', [5, 15, 30, 15, 35, 18.4, 3, 18.4], 3);
+    for (const x of racks) bomb(p, x, 23);
+    p.muzzle(21, 25);
   },
   fighter: (p) => {
     p.poly('b', [4, 1, 10, 1, 18, 11, 7, 12], 2).poly('y', [0, 11, 5, 10, 5, 18, 0, p.f ? 18 : 14], 2, false).box('s', 3, 9, 7, 5, 2).box('s', 3, 14, 7, 5, 3);
