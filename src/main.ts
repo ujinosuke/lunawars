@@ -91,7 +91,7 @@ document.addEventListener('visibilitychange', () => {
 const KEYS: Record<string, Button> = {
   ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
   Enter: 'confirm', KeyZ: 'confirm', Space: 'confirm', KeyX: 'cancel', Escape: 'cancel',
-  KeyN: 'next', KeyE: 'end', KeyD: 'debug',
+  KeyN: 'next', KeyE: 'end', KeyD: 'debug', KeyH: 'tip',
 };
 /** 押しても始めないキー。Esc はブラウザが操作とみなさず、音を鳴らせない。 */
 const NOT_START = ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta', 'CapsLock'];

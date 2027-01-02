@@ -1,6 +1,7 @@
 import type { Factory, GameState, Result, Unit } from '../core/state';
 import { TURN_LIMIT } from '../core/state';
 import type { Hex } from '../core/hex';
+import type { TutorState } from '../core/tutor';
 import { TERRAIN } from '../data/terrain';
 import { MAX_COUNT, MAX_EXP, UNITS, type Side } from '../data/units';
 
@@ -11,6 +12,8 @@ export interface Battle {
   /** AIが動かす軍。2人対戦なら null。 */
   readonly ai: Side | null;
   readonly state: GameState;
+  /** 説明の進み具合。付けるかをまだ選んでいないか、説明のない戦いならない。 */
+  readonly tutor?: TutorState;
 }
 
 type Raw = Record<string, unknown>;
@@ -19,9 +22,13 @@ const isInt = (x: unknown, min: number, max: number): x is number => Number.isIn
 const isSide = (x: unknown): x is Side => x === 0 || x === 1;
 const REASONS: readonly Result['reason'][] = ['capture', 'annihilation', 'surrender', 'timeout'];
 
+const isTutor = (t: unknown): t is TutorState =>
+  isObject(t) && typeof t.on === 'boolean' && Array.isArray(t.seen) && t.seen.every((id) => typeof id === 'string');
+
 /** 保存された値を確かめる。壊れていたり、今のルールにない部隊や地形があれば null。 */
 export function decodeBattle(x: unknown): Battle | null {
   if (!isObject(x) || typeof x.map !== 'string' || !(x.ai === null || isSide(x.ai)) || !isObject(x.state)) return null;
+  if (x.tutor !== undefined && !isTutor(x.tutor)) return null;
   const s = x.state;
   if (!isInt(s.cols, 1, 999) || !isInt(s.rows, 1, 999)) return null;
   const { cols, rows } = s;
