@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { playPhase } from './play';
 import { nextActions } from '../src/core/ai';
+import { AI_LEVELS, nextActionsAt } from '../src/core/aiLevel';
 import { apply } from '../src/core/game';
 import { createGame, unitAt, type GameState } from '../src/core/state';
 import { MAP_SMELTER, MAPS, type MapDef } from '../src/data/maps';
@@ -86,4 +87,32 @@ describe('敵AI', () => {
     while (!s.result) s = playPhase(s).state;
     expect(s.result.reason).not.toBe('surrender');
   }, 30_000);
+});
+
+describe('敵AIの強さ', () => {
+  it('弱は、勝ち目のない相手にも突っ込む', () => {
+    const { events } = playPhase(setup([[0, 'infantry', 2, 4, 2], [0, 'tank', 0, 1], [1, 'fortress', 4, 4]]), 'weak');
+    expect(events.some((e) => e.type === 'battle' && e.attacker.type === 'infantry')).toBe(true);
+  });
+
+  it('強は、両側から挟んで包囲してから、最初の攻撃をする', () => {
+    const { events } = playPhase(setup([[0, 'tank', 3, 3], [0, 'tank', 3, 5], [0, 'tank', 2, 4], [1, 'armored', 5, 4], [1, 'infantry', 8, 7]]), 'strong');
+    const battles = events.filter((e) => e.type === 'battle');
+    expect(battles[0]?.matchup.surrounded).toBe(true);
+  });
+
+  it('強は、攻撃できない部隊で包囲の穴を埋める', () => {
+    // 制空機は地上の敵を撃てないが、ZOC は作れる
+    const { events } = playPhase(setup([[0, 'heavy', 3, 4], [0, 'interceptor', 2, 2], [1, 'armored', 5, 4], [1, 'infantry', 8, 7]]), 'strong');
+    const battle = events.find((e) => e.type === 'battle');
+    expect(battle?.attacker.type).toBe('heavy');
+    expect(battle?.matchup.surrounded).toBe(true);
+  });
+
+  it.each(AI_LEVELS)('%s も、元の状態を変えず、同じ盤面には同じ手を返す', (level) => {
+    const s = createGame(MAP_SMELTER, 1);
+    const copy = structuredClone(s);
+    expect(nextActionsAt(s, level)).toEqual(nextActionsAt(copy, level));
+    expect(s).toEqual(copy);
+  });
 });

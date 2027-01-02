@@ -98,8 +98,19 @@ export const inMap = (s: GameState, h: Hex): boolean =>
 
 export const terrainAt = (s: GameState, h: Hex): TerrainId => s.terrain[h.r * s.cols + h.c];
 
-export const unitAt = (s: GameState, h: Hex): Unit | undefined =>
-  s.units.find((u) => sameHex(u.pos, h));
+/** 位置から部隊を引く表。units は書き換えないので、同じ配列なら作り直さなくてよい。 */
+const unitIndex = new WeakMap<readonly Unit[], Map<number, Unit>>();
+const place = (h: Hex): number => h.r * 1024 + h.c;
+
+export function unitAt(s: GameState, h: Hex): Unit | undefined {
+  let index = unitIndex.get(s.units);
+  if (!index) {
+    index = new Map();
+    for (const u of s.units) if (!index.has(place(u.pos))) index.set(place(u.pos), u);
+    unitIndex.set(s.units, index);
+  }
+  return index.get(place(h));
+}
 
 export const factoryAt = (s: GameState, h: Hex): Factory | undefined =>
   s.factories.find((f) => sameHex(f.pos, h));

@@ -9,6 +9,14 @@ import { decodeProgress, mergeProgress, nextStage, NO_PROGRESS, sameProgress } f
 import { Slot, type Cloud } from '../src/save/slot';
 
 describe('戦いの保存', () => {
+  it('敵の強さを残し、強さのない古い保存も読む', () => {
+    const state = createGame(MAPS[0], 7);
+    const load = (extra: object) => decodeBattle(JSON.parse(JSON.stringify({ map: MAPS[0].id, ai: 1, state, ...extra })));
+    expect(load({ level: 'strong' })?.level).toBe('strong');
+    expect(load({})).not.toBeNull();
+    expect(load({ level: '最強' })).toBeNull();
+  });
+
   it('何手か進めた状態を保存しても、続きが同じになる', () => {
     for (const map of MAPS) {
       let s = createGame(map, 7);

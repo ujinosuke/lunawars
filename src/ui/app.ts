@@ -1,5 +1,5 @@
 import { attackTargets, matchup, resolve } from '../core/combat';
-import { nextActions } from '../core/ai';
+import { AI_LEVELS, isAiLevel, LEVEL_NAMES, nextActionsAt, type AiLevel } from '../core/aiLevel';
 import { apply, type Action, type GameEvent } from '../core/game';
 import { sameHex, type Hex } from '../core/hex';
 import { canMove, hexKey, reachable, unloadHexes, type Reach } from '../core/movement';
@@ -32,6 +32,8 @@ const BUTTON_HIT = { top: -24, bottom: 17 };
 /** タイトルのロゴの上端。 */
 const LOGO_Y = 32;
 const STEP_MS = 70;
+/** 「遊び方を選ぶ」の中の「敵の強さ」の位置。 */
+const LEVEL_ITEM = 4;
 const LOGO_H = 70;
 /** タイトルのロゴを続けてこの回数押すと、デバッグモードになる。 */
 const DEBUG_TAPS = 5;
@@ -101,6 +103,8 @@ export class App {
   private now = 0;
   /** AIが動かす軍。2人対戦なら null。 */
   private ai: Side | null = null;
+  /** この戦いの敵AIの強さ。 */
+  private level: AiLevel = 'normal';
   /** AIが続けて行う操作の残り。 */
   private aiQueue: Action[] = [];
   /** 遊んでいるマップの id。 */
@@ -109,6 +113,8 @@ export class App {
   readonly saved = new Slot<Battle>('battle', decodeBattle, browserStorage());
   /** 物語でどの面まで勝ったか。 */
   private readonly savedProgress = new Slot<Progress>('campaign', decodeProgress, browserStorage());
+  /** 次に始める戦いの、敵AIの強さ。 */
+  private readonly savedLevel = new Slot<AiLevel>('level', (x) => (isAiLevel(x) ? x : null), browserStorage());
   private progress: Progress = this.savedProgress.value ?? NO_PROGRESS;
   /** 遊んでいる間に、別の端末で進めた続きが届いた。選ぶまで上書きしない。 */
   private newer = false;
@@ -142,9 +148,13 @@ export class App {
       if (this.menu === this.modeMenu) this.openModeMenu(this.menu.index);
       else if (this.menu === this.stageMenu) this.openStageMenu();
     };
+    this.savedLevel.onChange = () => {
+      if (this.menu && this.menu === this.modeMenu) this.openModeMenu(this.menu.index);
+    };
     const cloud = openCloud();
     void this.saved.connect(cloud);
     void this.savedProgress.connect(cloud);
+    void this.savedLevel.connect(cloud);
   }
 
   // ---- 入力 ----
@@ -165,6 +175,7 @@ export class App {
   flush(): void {
     this.saved.flush();
     this.savedProgress.flush();
+    this.savedLevel.flush();
   }
 
   /** touch なら、指を離したあとも端のスクロールが続かないように、位置を覚えない。 */
@@ -446,7 +457,7 @@ export class App {
   /** 状態を変えるたびに保存し、いつ閉じても続きから遊べるようにする。 */
   private setState(state: GameState): void {
     this.state = state;
-    this.store({ map: this.map, ai: this.ai, state });
+    this.store({ map: this.map, ai: this.ai, level: this.level, state });
     // 結果の画面を見る前に閉じても、勝った記録が残るようにする
     if (state.result?.winner === 0 && this.stage) this.recordWin(this.stage.map.id, state.turn);
   }
@@ -626,7 +637,7 @@ export class App {
 
   /** AIの操作を1つ進める。アニメーションが終わるたびに呼ばれる。 */
   private aiStep(): void {
-    if (this.aiQueue.length === 0) this.aiQueue = nextActions(this.state);
+    if (this.aiQueue.length === 0) this.aiQueue = nextActionsAt(this.state, this.level);
     const action = this.aiQueue.shift()!;
     const wait = (ms: number, done: () => void = () => {}) => this.play(ms, false, () => {}, done);
     switch (action.type) {
@@ -683,10 +694,25 @@ export class App {
       { label: '物語で遊ぶ', detail: this.nextUp < STAGES.length ? `第${this.nextUp + 1}面から` : '全面クリア', run: () => this.openStageMenu() },
       { label: '1人で自由に遊ぶ', detail: `敵は${SIDE_NAMES[1]}`, run: start(1) },
       { label: '2人で対戦', detail: '1台を交代で使う', run: start(null) },
+      { label: '敵の強さ', detail: LEVEL_NAMES[this.nextLevel], run: () => this.openLevelMenu() },
       { label: '音の設定', run: () => this.openSound(() => this.openModeMenu()) },
       ...(this.debug ? [{ label: 'デバッグ', detail: '全マップから選ぶ', run: () => this.openDebugMenu() }] : []),
     ], () => { this.menu = null; }, { x: 40, y: 104 });
     this.menu.index = index ?? (value ? 0 : 1);
+  }
+
+  private get nextLevel(): AiLevel {
+    return this.savedLevel.value ?? 'normal';
+  }
+
+  /** 次に始める戦いからの強さを選ぶ。途中の戦いの強さは変えない。 */
+  private openLevelMenu(): void {
+    const notes: Record<AiLevel, string> = { weak: '手当たり次第に攻めてくる', normal: '損得を考えて戦う', strong: '包囲と足止めを使いこなす' };
+    const back = () => this.openModeMenu(LEVEL_ITEM);
+    this.menu = new Menu(['敵の強さ', '次に始める戦いから変わります'], AI_LEVELS.map((level) => ({
+      label: LEVEL_NAMES[level], detail: notes[level], run: () => { this.savedLevel.save(level); back(); },
+    })), back, { x: 40, y: 104 });
+    this.menu.index = AI_LEVELS.indexOf(this.nextLevel);
   }
 
   private describe({ map, state }: Battle): string {
@@ -699,6 +725,7 @@ export class App {
     const battle = this.saved.value;
     if (!battle) return;
     this.ai = battle.ai;
+    this.level = battle.level ?? 'normal';
     this.map = battle.map;
     this.state = battle.state;
     this.enterGame();
@@ -829,6 +856,7 @@ export class App {
 
   private startGame(map: MapDef): void {
     this.map = map.id;
+    this.level = this.nextLevel;
     this.setState(createGame(map, Date.now() | 0));
     this.enterGame();
     this.beginPhase();
@@ -888,11 +916,17 @@ export class App {
       ...(stage ? [{ label: '作戦', run: () => this.openPlan(stage) }] : []),
       { label: '遊び方', run: () => this.openHelp() },
       { label: '音の設定', run: () => this.openSound(() => this.openSystemMenu()) },
+      ...(this.ai === null ? [] : [{ label: '敵の強さ', detail: LEVEL_NAMES[this.level], run: () => this.openLevelNote() }]),
       { label: '中断', detail: this.trial ? '保存しない' : 'タイトルへ', run: () => this.suspend() },
       { label: '降伏', run: () => this.confirmSurrender() },
       { label: '閉じる', run: close },
     ];
     this.menu = new Menu([], items, close, { x: SCREEN_W, y: VIEW.y + 2 });
+  }
+
+  private openLevelNote(): void {
+    const back = () => this.openSystemMenu();
+    this.menu = new Menu([`この戦いの敵の強さ: ${LEVEL_NAMES[this.level]}`, 'タイトルの「遊び方を選ぶ」で、', '次に始める戦いの強さを選べます'], [{ label: '閉じる', run: back }], back);
   }
 
   private suspend(): void {
