@@ -52,7 +52,7 @@ export interface Cue {
 
 /** 弾の見た目。相手が航空機か、間接攻撃かでも変わる。 */
 function shotKind(u: Unit, foeInAir: boolean, indirect: boolean): ShotKind {
-  if (indirect) return u.type === 'samCar' || u.type === 'rocketBuggy' ? 'rocketLob' : 'lob';
+  if (indirect) return ['artillery', 'samCar', 'rocketBuggy'].includes(u.type) ? 'rocketLob' : 'lob';
   if (defOf(u).moveClass === 'air') return u.type === 'attacker' && foeInAir ? 'bullet' : 'missile';
   if (foeInAir) return u.type === 'fortress' ? 'shell' : 'bullet';
   return ['infantry', 'bike', 'truck', 'buggy', 'antiAir'].includes(u.type) ? 'bullet' : 'shell';

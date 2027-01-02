@@ -163,16 +163,6 @@ export class Painter {
     return this;
   }
 
-  /** 下向きの噴射口と炎。(cx, y) から高さ h、裾の幅 w。炎はコマごとに伸び縮みする。 */
-  jet(cx: number, y: number, w: number, h: number): this {
-    const r = w / 2;
-    const end = y + h;
-    const len = this.f ? 6 : 4;
-    this.poly('r', [cx - r + 0.5, end, cx + r - 0.5, end, cx + 0.5, end + len, cx - 0.5, end + len], 2, false);
-    this.poly('y', [cx - r + 1.8, end, cx + r - 1.8, end, cx + 0.5, end + len - 2, cx - 0.5, end + len - 2], 2, false);
-    return this.poly('s', [cx - r * 0.6, y, cx + r * 0.6, y, cx + r, end, cx - r, end], 2);
-  }
-
   /** 1ドットずつ置く。 */
   px(m: Material, tone: number, ...xy: number[]): this {
     for (let i = 0; i < xy.length; i += 2) {
