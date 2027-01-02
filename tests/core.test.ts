@@ -346,6 +346,14 @@ describe('工場', () => {
     expect(attackTargets(next, getUnit(next, 6))).toHaveLength(1);
     expect(reach(next, 6).size).toBeGreaterThan(0);
   });
+  it('工場の中からは、射程に敵がいても攻撃できない。配置はできる', () => {
+    const s = setup([[1, 'tank', 4, 3], [1, 'tank', 4, 1]], { '4,4': 'a' }, stock('tank', 'artillery'));
+    for (const id of [2, 3]) {
+      expect(attackTargets(s, getUnit(s, id))).toHaveLength(0);
+      for (const target of [0, 1]) expect(() => apply(s, { type: 'attack', unit: id, target })).toThrow();
+      expect(getUnit(act(s, move(id, 4, 5)), id).pos).toEqual({ c: 4, r: 5 });
+    }
+  });
   it('敵の工場や中立工場からは配置できない', () => {
     for (const ch of ['F', 'b']) {
       const s = setup([[0, 'tank', 0, 1]], { '4,4': ch }, stock('tank'));

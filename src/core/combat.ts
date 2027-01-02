@@ -1,7 +1,7 @@
 import { TERRAIN } from '../data/terrain';
 import { EXP_PERCENT, type Weapon } from '../data/units';
 import { distance, neighbors, type Hex } from './hex';
-import { defOf, inMap, terrainAt, unitAt, type GameState, type Unit } from './state';
+import { defOf, factoryAt, inMap, terrainAt, unitAt, type GameState, type Unit } from './state';
 
 /** 乱数倍率（×10）と出現率（%）。 */
 export const LUCK: readonly (readonly [tenths: number, percent: number])[] = [
@@ -37,6 +37,7 @@ export function inRange(attacker: Unit, target: Unit, at: Hex = attacker.pos): b
 
 export function canAttack(s: GameState, attacker: Unit, target: Unit): boolean {
   if (s.result || attacker.side !== s.side || attacker.attacked || attacker.finished) return false;
+  if (factoryAt(s, attacker.pos)) return false; // 工場の中の部隊は、配置しかできない
   if (!inRange(attacker, target)) return false;
   return !attacker.moved || canMoveAndFire(attacker, weaponAgainst(attacker, target)!);
 }
